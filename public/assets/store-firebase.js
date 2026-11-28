@@ -67,8 +67,6 @@ PC.createFirebaseStore = function (cfg) {
   function requestsQuery(session) {
     var col = db.collection('requests');
     if (session.role === 'employee') return col.where('createdByUid', '==', session.uid);
-    if (session.role === 'accounts') return col.where('status', '==', 'pending_accounts');
-    if (session.role === 'finance') return col.where('status', '==', 'pending_finance');
     return col;
   }
 
