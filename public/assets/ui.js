@@ -34,7 +34,7 @@ var ICON = {
 (function () {
   var more = {
     'set.hotelEn': ['اسم الفندق بالإنجليزي', 'Hotel name in English'],
-    'set.hotelEn.hint': ['بيظهر في الواجهة الإنجليزية والتقارير الإنجليزية. لو سايبه فاضي، الاسم العربي هو اللي يظهر.', 'Shown in the English UI and English reports. If left empty, the Arabic name is used.']
+    'set.hotelEn.hint': ['بيظهر في الواجهة الإنجليزية والتقارير الإنجليزية.', 'Shown in the English UI and English reports.']
   };
   for (var k in more) { PC.I18N.ar[k] = more[k][0]; PC.I18N.en[k] = more[k][1]; }
 })();
@@ -46,28 +46,41 @@ function st() { return cur.state; }
 function roleOf(s) { return (s.session && s.session.role) || 'employee'; }
 function moneyTxt(n) { return PC.moneyTxt(n, st().settings); }
 function moneyOf(n, s) { return PC.moneyTxt(n, s.settings); }
-/* اسم الفندق: عربي أو إنجليزي حسب اللغة، ولو الإنجليزي فاضي بيرجع للعربي */
+/* اسم الفندق: عربي أو إنجليزي حسب اللغة */
+var DEFAULT_HOTEL_EN = 'Nefertari Abu Simbel Hotel';
 function hotelName(s) {
   var cfg = (s && s.settings) || {};
-  if (PC.lang === 'en' && cfg.hotelEn) return cfg.hotelEn;
+  if (PC.lang === 'en') return cfg.hotelEn || DEFAULT_HOTEL_EN;
   return cfg.hotel || PC.t('app.subtitle');
 }
-/* الشعار: assets/logo.png لو موجود، وإلا الأيقونة الافتراضية */
+/* الشعار: assets/logo.png (فاتح) و assets/logo-dark.png (للوضع الليلي)، وإلا الأيقونة الافتراضية */
 function logoHTML() {
-  return '<span class="logo"><img src="assets/logo.png" alt="" class="logo-img">' +
+  return '<span class="logo">' +
+    '<img src="assets/logo.png" alt="" class="logo-img logo-lt">' +
+    '<img src="assets/logo-dark.png" alt="" class="logo-img logo-dk">' +
     '<span class="logo-fb">' + icon('shield') + '</span></span>';
 }
 function initLogos() {
-  var imgs = document.querySelectorAll('.logo img.logo-img');
-  for (var i = 0; i < imgs.length; i++) {
-    (function (img) {
-      var box = img.parentNode;
-      function ok() { box.classList.add('has-img'); }
-      function bad() { if (img.parentNode) img.parentNode.removeChild(img); box.classList.remove('has-img'); }
-      img.addEventListener('load', ok);
-      img.addEventListener('error', bad);
-      if (img.complete) { if (img.naturalWidth > 0) ok(); else bad(); }
-    })(imgs[i]);
+  var boxes = document.querySelectorAll('.logo');
+  for (var i = 0; i < boxes.length; i++) {
+    (function (box) {
+      if (box.getAttribute('data-logo') === '1') return;
+      box.setAttribute('data-logo', '1');
+      var lt = box.querySelector('img.logo-lt'), dk = box.querySelector('img.logo-dk');
+      function drop(el) { if (el && el.parentNode) el.parentNode.removeChild(el); }
+      function okLt() { box.classList.add('has-img'); }
+      function badLt() { drop(lt); drop(dk); box.classList.remove('has-img'); }
+      function badDk() { drop(dk); box.classList.add('no-dk'); }
+      if (lt) {
+        lt.addEventListener('load', okLt);
+        lt.addEventListener('error', badLt);
+        if (lt.complete) { if (lt.naturalWidth > 0) okLt(); else badLt(); }
+      } else { badLt(); }
+      if (dk) {
+        dk.addEventListener('error', badDk);
+        if (dk.complete && dk.naturalWidth === 0) badDk();
+      }
+    })(boxes[i]);
   }
 }
 
@@ -596,7 +609,7 @@ function pageSettings(s) {
           '<div class="field full"><label for="s-hotel">' + PC.esc(PC.t('set.hotel')) + '</label>' +
             '<input class="inp" id="s-hotel" value="' + PC.esc(cfg.hotel) + '"' + (canEdit ? '' : ' disabled') + '></div>' +
           '<div class="field full"><label for="s-hotel-en">' + PC.esc(PC.t('set.hotelEn')) + '</label>' +
-            '<input class="inp" id="s-hotel-en" dir="ltr" value="' + PC.esc(cfg.hotelEn || '') + '" placeholder="Ritaj Hotel"' + (canEdit ? '' : ' disabled') + '>' +
+            '<input class="inp" id="s-hotel-en" dir="ltr" value="' + PC.esc(cfg.hotelEn || DEFAULT_HOTEL_EN) + '" placeholder="' + DEFAULT_HOTEL_EN + '"' + (canEdit ? '' : ' disabled') + '>' +
             '<div class="hint">' + PC.esc(PC.t('set.hotelEn.hint')) + '</div></div>' +
           '<div class="field"><label for="s-currency">' + PC.esc(PC.t('set.currencyAr')) + '</label>' +
             '<input class="inp" id="s-currency" value="' + PC.esc(cfg.currency) + '"' + (canEdit ? '' : ' disabled') + '>' +
