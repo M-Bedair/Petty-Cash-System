@@ -585,3 +585,38 @@ html[dir="ltr"] .timeline li .tl-dot{inset-inline-start:3px}
   main{padding:28px 32px 64px}
   .topbar-in,.tabs-in{padding-inline:32px}
 }
+
+/* ============ لوحة المعلومات ============ */
+.drow{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap; width:100%; min-width:0;
+  background:transparent; border:0; border-top:1px dashed var(--line);
+  padding:13px 2px; font:inherit; color:inherit; text-align:start; cursor:pointer;
+}
+.drow:first-of-type{border-top:0}
+.drow:hover{background:var(--bg); border-radius:10px}
+.drow-id{font-weight:800; font-size:12.5px; color:var(--muted); white-space:nowrap; margin-inline-end:8px}
+.drow-who{font-weight:700; font-size:14.5px; flex:1 1 140px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.drow-amt{font-weight:800; font-size:15.5px; white-space:nowrap}
+.drow-amt small{font-size:12px; font-weight:700; color:var(--muted); margin-inline-start:3px}
+.drow-date{font-size:12.5px; color:var(--muted); font-weight:600; white-space:nowrap}
+.dash-grid .drow .badge{font-size:12px; padding:3px 9px}
+.grid-2 > *{min-width:0}
+.dash-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+.dash-grid > *{min-width:0}
+@media (max-width:980px){ .dash-grid{grid-template-columns:1fr} }
+.errbar{
+  display:flex; gap:10px; align-items:flex-start; margin:14px 24px 0;
+  background:var(--danger-bg); border:1px solid var(--danger); color:var(--danger);
+  border-radius:12px; padding:12px 14px; font-size:13.5px; font-weight:700;
+}
+.errbar svg{width:18px;height:18px;flex:none;margin-top:2px}
+.errbar span{display:block; font-weight:600; color:var(--ink); opacity:.8; margin-top:3px}
+@media (max-width:700px){
+  .drow-who{flex:1 1 120px}
+  .drow-date{order:9}
+}
+@media (min-width:1100px){
+  .drow-who{font-size:15.5px}
+  .drow-amt{font-size:18px}
+  .drow-date{font-size:13.5px}
+}
