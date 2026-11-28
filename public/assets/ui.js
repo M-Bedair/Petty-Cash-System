@@ -8,6 +8,7 @@ window.PC = window.PC || {};
 'use strict';
 var ICON = {
   wallet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path d="M3 8h15"/><circle cx="17" cy="13.5" r="1.4"/></svg>',
+  bank:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 21 8H3z"/><path d="M5 8v8M9.5 8v8M14.5 8v8M19 8v8"/><path d="M3 19h18"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>',
@@ -332,6 +333,7 @@ function tabs(s, role) {
       { p: 'settings', label: PC.t('tab.settings') }
     ];
   }
+  if (role !== 'admin') t = t.filter(function (x) { return x.p !== 'settings'; });
   return '<nav class="tabs"><div class="tabs-in">' + t.map(function (x) {
     var cnt = (x.cnt == null) ? '' : '<span class="cnt ' + (x.cnt ? '' : 'zero') + '">' + x.cnt + '</span>';
     return '<button type="button" class="tab ' + (s.ui.page === x.p ? 'on' : '') + '" data-act="page" data-page="' + x.p + '">' + PC.esc(x.label) + cnt + '</button>';
@@ -351,8 +353,8 @@ function errBar(msg) {
 }
 function pageHTML(s, role) {
   var allowed = role === 'employee'
-    ? ['home', 'requests', 'new', 'reports', 'settings']
-    : (role === 'admin' ? ['home', 'requests', 'new', 'users', 'reports', 'settings'] : ['home', 'requests', 'reports', 'settings']);
+    ? ['home', 'requests', 'new', 'reports']
+    : (role === 'admin' ? ['home', 'requests', 'new', 'users', 'reports', 'settings'] : ['home', 'requests', 'reports']);
   if (allowed.indexOf(s.ui.page) === -1) s.ui.page = 'home';
   if (s.ui.page === 'home') return pageHome(s, role);
   if (s.ui.page === 'new') return pageNew(s);
@@ -375,6 +377,7 @@ function matchFilter(r, f) {
   if (f === 'approved') return r.status === 'approved';
   if (f === 'rejected') return r.status === 'rejected_accounts' || r.status === 'rejected_finance';
   if (f === 'disbursed') return r.status === 'disbursed';
+  if (f === 'cancelled') return r.status === 'cancelled';
   if (f === 'returned') return r.status === 'returned';
   if (f === 'accounts_pending') return r.status === 'pending_accounts';
   if (f === 'finance_pending') return r.status === 'pending_finance';
@@ -384,7 +387,7 @@ function chipsFor(role, list) {
   function c(f, label) { return { f: f, label: label, n: list.filter(function (r) { return matchFilter(r, f); }).length }; }
   if (role === 'employee') {
     return [c('all', PC.t('chip.all')), c('action', PC.t('chip.action')), c('pending', PC.t('chip.pending')),
-      c('approved', PC.t('chip.approved')), c('rejected', PC.t('chip.rejected')), c('disbursed', PC.t('chip.disbursed'))];
+      c('approved', PC.t('chip.approved')), c('rejected', PC.t('chip.rejected')), c('disbursed', PC.t('chip.disbursed')), c('cancelled', PC.t('chip.cancelled'))];
   }
   if (role === 'accounts') {
     return [c('accounts_pending', PC.t('chip.accounts')), c('all', PC.t('chip.all')), c('returned', PC.t('chip.returned')),
@@ -394,7 +397,7 @@ function chipsFor(role, list) {
     return [c('finance_pending', PC.t('chip.finance')), c('all', PC.t('chip.all')), c('approved', PC.t('chip.approved')), c('rejected', PC.t('chip.rejected'))];
   }
   return [c('all', PC.t('chip.all')), c('pending', PC.t('chip.pending')), c('approved', PC.t('chip.approved')),
-    c('rejected', PC.t('chip.rejected')), c('disbursed', PC.t('chip.disbursed'))];
+    c('rejected', PC.t('chip.rejected')), c('disbursed', PC.t('chip.disbursed')), c('cancelled', PC.t('chip.cancelled'))];
 }
 function lastNote(r) {
   var h = r.history || [];
@@ -405,6 +408,7 @@ function reqActions(r, role) {
   var acts = '';
   if (role === 'employee') {
     if (r.status === 'returned') acts += '<button type="button" class="btn btn-sm btn-warn" data-act="edit" data-id="' + r.id + '">' + icon('undo') + PC.esc(PC.t('req.edit')) + '</button>';
+    if (r.status === 'pending_accounts' || r.status === 'returned') acts += '<button type="button" class="btn btn-sm btn-danger" data-act="cancel-req" data-id="' + r.id + '">' + icon('x') + PC.esc(PC.t('req.cancel')) + '</button>';
     if (r.status === 'approved') acts += '<button type="button" class="btn btn-sm btn-ok" data-act="disburse" data-id="' + r.id + '">' + icon('check') + PC.esc(PC.t('req.confirmPay')) + '</button>';
   } else if (role === 'accounts' && r.status === 'pending_accounts') {
     acts += '<button type="button" class="btn btn-sm btn-ok" data-act="decide" data-id="' + r.id + '" data-do="approve">' + icon('check') + PC.esc(PC.t('action.approve')) + '</button>';
@@ -431,7 +435,7 @@ function reqCard(r, s, role) {
     '</div>' +
     '<div class="req-body">' +
       '<div class="req-amt num">' + PC.money(r.amount) + ' <small>' + PC.esc(PC.currency(s.settings)) + '</small></div>' +
-      '<div class="req-who">' + PC.esc(r.customerName) + ' <span>· ' + PC.esc(r.customerAccount) + '</span></div>' +
+      '<div class="req-who">' + PC.esc(r.customerName) + ' <span>· ' + (r.type === 'transfer' || !PC.TYPE[r.type] ? '' : PC.esc(PC.accLabel(r.type)) + ' ') + PC.esc(r.customerAccount) + '</span></div>' +
     '</div>' +
     '<div class="req-why">' + PC.esc(r.reason) + '</div>' + noteHTML +
     '<div class="req-foot"><span class="req-meta">' + icon('clock') + PC.fmtDate(r.createdAt) + '</span>' +
@@ -493,6 +497,8 @@ function pageNew(s) {
         '<label for="tp-petty"><span class="tp-ico tp-petty">' + icon('coins') + '</span><span>' + PC.esc(PC.t('type.petty')) + '<small>' + PC.esc(PC.t('type.petty.hint')) + '</small></span></label>' +
         '<input type="radio" name="type" id="tp-check" value="check" ' + (d.type === 'check' ? 'checked' : '') + '>' +
         '<label for="tp-check"><span class="tp-ico tp-check">' + icon('doc') + '</span><span>' + PC.esc(PC.t('type.check')) + '<small>' + PC.esc(PC.t('type.check.hint')) + '</small></span></label>' +
+        '<input type="radio" name="type" id="tp-transfer" value="transfer" ' + (d.type === 'transfer' ? 'checked' : '') + '>' +
+        '<label for="tp-transfer"><span class="tp-ico tp-transfer">' + icon('bank') + '</span><span>' + PC.esc(PC.t('type.transfer')) + '<small>' + PC.esc(PC.t('type.transfer.hint')) + '</small></span></label>' +
       '</div>' +
     '</div>' +
     '<div class="form-grid">' +
@@ -501,9 +507,9 @@ function pageNew(s) {
         '<div class="ac-list" id="ac-list" hidden></div>' +
         '<div class="hint">' + PC.esc(PC.t('form.acHint')) + '</div>' +
         '<div class="err-msg">' + PC.esc(PC.t('form.err.name')) + '</div></div>' +
-      '<div class="field" id="fld-account"><label for="f-account">' + PC.esc(PC.t('form.account')) + ' <span class="req-star">*</span></label>' +
-        '<input class="inp" id="f-account" autocomplete="off" placeholder="' + PC.esc(PC.t('form.account.ph')) + '" value="' + PC.esc(d.customerAccount) + '">' +
-        '<div class="hint">' + PC.esc(PC.t('form.account.hint')) + '</div>' +
+      '<div class="field" id="fld-account"><label for="f-account" id="lbl-account">' + PC.esc(PC.accLabel(d.type)) + ' <span class="req-star">*</span></label>' +
+        '<input class="inp" id="f-account" autocomplete="off" placeholder="' + PC.esc(PC.t(d.type === 'transfer' ? 'form.account.ph' : 'form.account.ph.num')) + '" value="' + PC.esc(d.customerAccount) + '">' +
+        '<div class="hint" id="hint-account">' + (d.type === 'transfer' ? PC.esc(PC.t('form.account.hint')) : '') + '</div>' +
         '<div class="err-msg">' + PC.esc(PC.t('form.err.account')) + '</div></div>' +
       '<div class="field" id="fld-amount"><label for="f-amount">' + PC.esc(PC.t('form.amount')) + ' <span class="req-star">*</span></label>' +
         '<div class="amount-wrap"><span class="cur">' + PC.esc(PC.currency(s.settings)) + '</span>' +
@@ -537,6 +543,10 @@ function bindForm(s) {
     var v = sel ? sel.value : 'petty';
     var cd = PC.el('fld-checkdate');
     if (cd) cd.style.display = (v === 'check') ? '' : 'none';
+    var lb = PC.el('lbl-account'), ac = PC.el('f-account'), hn = PC.el('hint-account');
+    if (lb) lb.innerHTML = PC.esc(PC.accLabel(v)) + ' <span class="req-star">*</span>';
+    if (ac) ac.setAttribute('placeholder', PC.t(v === 'transfer' ? 'form.account.ph' : 'form.account.ph.num'));
+    if (hn) hn.textContent = v === 'transfer' ? PC.t('form.account.hint') : '';
   }
   Array.prototype.forEach.call(form.querySelectorAll('input[name="type"]'), function (r) { r.addEventListener('change', syncType); });
   syncType();
@@ -558,7 +568,8 @@ function bindForm(s) {
   function pick(c) {
     if (!c) return;
     nameInp.value = c.name;
-    PC.el('f-account').value = c.account || '';
+    var tsel = form.querySelector('input[name="type"]:checked');
+    if (tsel && tsel.value === 'transfer') PC.el('f-account').value = c.account || '';
     acList.hidden = true;
     toggleErr('fld-name', false); toggleErr('fld-account', false);
   }
@@ -629,9 +640,11 @@ function dashRow(s, r) {
 }
 function pageHome(s, role) {
   var all = s.requests.slice().sort(byNewest);
+  var today = PC.todayISO();
+  var todayList = all.filter(function (r) { return r.status !== 'cancelled' && PC.isoDay(r.createdAt) === today; });
   var need = all.filter(queueTest(role));
   var ready = all.filter(function (r) { return r.status === 'approved'; });
-  var total = all.reduce(function (x, r) { return x + PC.num(r.amount); }, 0);
+  var total = all.reduce(function (x, r) { return x + (r.status === 'cancelled' ? 0 : PC.num(r.amount)); }, 0);
   var readyTotal = ready.reduce(function (x, r) { return x + PC.num(r.amount); }, 0);
   function kpi(ico, cls, label, val, sub) {
     return '<div class="kpi"><div class="k-top"><span class="k-ico ' + cls + '">' + ico + '</span>' + PC.esc(label) + '</div>' +
@@ -646,7 +659,7 @@ function pageHome(s, role) {
       '<h3>' + PC.esc(PC.t('req.empty.employee.title')) + '</h3><p>' + PC.esc(PC.t('home.empty')) + '</p>' + newBtn + '</div></div>';
   }
   var kpis = '<div class="kpis">' +
-    kpi(icon('doc'), 'k-brand', PC.t('home.kpi.total'), all.length, PC.esc(PC.t('home.kpi.count.sub'))) +
+    kpi(icon('doc'), 'k-brand', PC.t('home.kpi.total'), todayList.length, PC.esc(PC.t('home.kpi.count.sub'))) +
     kpi(icon('clock'), 'k-amber', PC.t('home.kpi.need'), need.length, PC.esc(PC.t('home.kpi.need.sub'))) +
     kpi(icon('check'), 'k-teal', PC.t('home.kpi.ready'), ready.length, moneyOf(readyTotal, s)) +
     kpi(icon('wallet'), 'k-indigo', PC.t('home.kpi.amount'), '<span style="font-size:20px">' + PC.money(total) + '</span>', PC.esc(PC.currency(s.settings))) +
@@ -669,7 +682,7 @@ function repRange(s) {
 }
 function repList(s) {
   var rg = repRange(s);
-  return s.requests.filter(function (r) { return PC.inRange(r.createdAt, rg.from, rg.to); })
+  return s.requests.filter(function (r) { return r.status !== 'cancelled' && PC.inRange(r.createdAt, rg.from, rg.to); })
     .sort(function (a, b) { return PC.time(b.createdAt) - PC.time(a.createdAt); });
 }
 function repRangeHTML(s) {
@@ -689,7 +702,7 @@ function repTools(s) {
 }
 function pageReports(s) {
   var list = repList(s);
-  var total = 0, tp = { petty: { c: 0, s: 0 }, check: { c: 0, s: 0 } }, byStatus = {};
+  var total = 0, tp = { petty: { c: 0, s: 0 }, check: { c: 0, s: 0 }, transfer: { c: 0, s: 0 } }, byStatus = {};
   list.forEach(function (r) {
     var a = PC.num(r.amount); total += a;
     if (!tp[r.type]) tp[r.type] = { c: 0, s: 0 };
@@ -698,7 +711,10 @@ function pageReports(s) {
     byStatus[r.status].c++; byStatus[r.status].s += a;
   });
   var periodLabel = PC.dayRangeLabel(repRange(s).from, repRange(s).to);
-  var pettyPct = total > 0 ? Math.round(tp.petty.s / total * 100) : 0;
+  var share = function (n) { return total > 0 ? Math.round(n / total * 100) : 0; };
+  var pettyPct = total > 0 ? share(tp.petty.s) : 33;
+  var checkPct = total > 0 ? share(tp.check.s) : 33;
+  var transferPct = total > 0 ? Math.max(0, 100 - pettyPct - checkPct) : 34;
   function kpi(ico, cls, label, val, sub) {
     return '<div class="kpi"><div class="k-top"><span class="k-ico ' + cls + '">' + ico + '</span>' + PC.esc(label) + '</div>' +
       '<div class="k-val num">' + val + '</div><div class="k-sub">' + sub + '</div></div>';
@@ -726,6 +742,7 @@ function pageReports(s) {
       kpi(icon('wallet'), 'k-indigo', PC.t('rep.kpi.total'), '<span style="font-size:20px">' + PC.money(total) + '</span>', PC.esc(PC.currency(s.settings)) + ' — ' + PC.esc(PC.t('rep.kpi.total.sub'))) +
       kpi(icon('coins'), 'k-teal', PC.t('rep.kpi.petty'), tp.petty.c, moneyOf(tp.petty.s, s)) +
       kpi(icon('doc'), 'k-amber', PC.t('rep.kpi.check'), tp.check.c, moneyOf(tp.check.s, s)) +
+      kpi(icon('bank'), 'k-magenta', PC.t('rep.kpi.transfer'), tp.transfer.c, moneyOf(tp.transfer.s, s)) +
     '</div>' +
     '<div class="grid-2" style="margin-bottom:16px">' +
       '<div class="card pad"><div class="section-title"><span class="bar"></span>' + PC.esc(PC.t('rep.byStatus')) + '</div>' +
@@ -734,17 +751,21 @@ function pageReports(s) {
           : '<div class="muted-note">' + PC.esc(PC.t('rep.none')) + '</div>') +
       '</div>' +
       '<div class="card pad"><div class="section-title"><span class="bar"></span>' + PC.esc(PC.t('rep.split')) + '</div>' +
-        '<div class="split-bar"><i style="width:' + (total ? pettyPct : 50) + '%;background:linear-gradient(90deg,#12806d,#1fa88f)"></i>' +
-        '<i style="width:' + (total ? 100 - pettyPct : 50) + '%;background:linear-gradient(90deg,#4a55c7,#6f7ae8)"></i></div>' +
+        '<div class="split-bar"><i style="width:' + pettyPct + '%;background:linear-gradient(90deg,#12806d,#1fa88f)"></i>' +
+        '<i style="width:' + checkPct + '%;background:linear-gradient(90deg,#4a55c7,#6f7ae8)"></i>' +
+        '<i style="width:' + transferPct + '%;background:linear-gradient(90deg,#a33a7f,#d169a8)"></i></div>' +
         '<div class="legend" style="margin-bottom:16px">' +
-          '<span><i style="background:#1fa88f"></i>' + PC.esc(PC.t('rep.kpi.petty')) + ' ' + (total ? pettyPct : 0) + '%</span>' +
-          '<span><i style="background:#6f7ae8"></i>' + PC.esc(PC.t('rep.kpi.check')) + ' ' + (total ? 100 - pettyPct : 0) + '%</span>' +
+          '<span><i style="background:#1fa88f"></i>' + PC.esc(PC.t('rep.kpi.petty')) + ' ' + pettyPct + '%</span>' +
+          '<span><i style="background:#6f7ae8"></i>' + PC.esc(PC.t('rep.kpi.check')) + ' ' + checkPct + '%</span>' +
+          '<span><i style="background:#d169a8"></i>' + PC.esc(PC.t('rep.kpi.transfer')) + ' ' + transferPct + '%</span>' +
         '</div>' +
         '<table class="tbl"><tbody>' +
           '<tr><td>' + PC.esc(PC.t('rep.pettyCount')) + '</td><td class="num strong end">' + tp.petty.c + '</td></tr>' +
           '<tr><td>' + PC.esc(PC.t('rep.pettyTotal')) + '</td><td class="num strong end">' + moneyOf(tp.petty.s, s) + '</td></tr>' +
           '<tr><td>' + PC.esc(PC.t('rep.checkCount')) + '</td><td class="num strong end">' + tp.check.c + '</td></tr>' +
           '<tr><td>' + PC.esc(PC.t('rep.checkTotal')) + '</td><td class="num strong end">' + moneyOf(tp.check.s, s) + '</td></tr>' +
+          '<tr><td>' + PC.esc(PC.t('rep.transferCount')) + '</td><td class="num strong end">' + tp.transfer.c + '</td></tr>' +
+          '<tr><td>' + PC.esc(PC.t('rep.transferTotal')) + '</td><td class="num strong end">' + moneyOf(tp.transfer.s, s) + '</td></tr>' +
         '</tbody></table>' +
       '</div>' +
     '</div>' +
@@ -874,7 +895,7 @@ function openDetail(s, id) {
   var acts = reqActions(r, role);
   var rows = [
     [PC.t('m.payee'), PC.esc(r.customerName), ''],
-    [PC.t('m.account'), PC.esc(r.customerAccount), 'num'],
+    [PC.accLabel(r.type), PC.esc(r.customerAccount), 'num'],
     [PC.t('m.type'), PC.esc(PC.typeLabel(r.type)), ''],
     [PC.t('m.date'), PC.fmtDate(r.createdAt), '']
   ];
@@ -993,7 +1014,7 @@ function printVoucher(s, id) {
     [PC.t('p.date'), PC.fmtDate(r.createdAt)],
     [PC.t('p.type'), PC.typeLabel(r.type)],
     [PC.t('p.payee'), PC.esc(r.customerName)],
-    [PC.t('p.account'), '<span class="num">' + PC.esc(r.customerAccount) + '</span>'],
+    [PC.accLabel(r.type), '<span class="num">' + PC.esc(r.customerAccount) + '</span>'],
     [PC.t('p.amount'), '<b>' + moneyOf(r.amount, s) + '</b>'],
     [PC.t('p.status'), PC.statusLabel(r.status)]
   ];
@@ -1001,20 +1022,23 @@ function printVoucher(s, id) {
   rows.push([PC.t('p.accApproval'), accApprove ? PC.esc(accApprove.by || '') + ' — ' + PC.fmtDate(accApprove.at) : '—']);
   rows.push([PC.t('p.finApproval'), finApprove ? PC.esc(finApprove.by || '') + ' — ' + PC.fmtDate(finApprove.at) : '—']);
   var html = '<div class="pv"><div class="pv-head"><div><h1>' + PC.esc(hotelName(s)) + '</h1>' +
-    '<div class="sub">' + PC.esc(r.type === 'check' ? PC.t('p.voucher.check') : PC.t('p.voucher.petty')) + '</div></div>' +
+    '<div class="sub">' + PC.esc(PC.t('p.voucher.' + (PC.TYPE[r.type] ? r.type : 'petty'))) + '</div></div>' +
     '<div class="no">' + PC.esc(PC.t('p.number')) + ': <span class="num">' + PC.esc(r.number) + '</span><br>' + PC.esc(PC.t('p.date')) + ': ' + PC.fmtDate(r.createdAt) + '</div></div>' +
     '<table><tbody>' + rows.map(function (x) { return '<tr><th>' + PC.esc(x[0]) + '</th><td>' + x[1] + '</td></tr>'; }).join('') + '</tbody></table>' +
     '<div class="words"><b>' + PC.esc(PC.t('p.reason')) + ':</b> ' + PC.esc(r.reason) + '</div>' +
     '<div class="words">' + PC.esc(PC.tafqeet(r.amount)) + '</div>' +
-    '<div class="sign"><div>' + PC.esc(PC.t('p.signEmployee')) + '</div><div>' + PC.esc(PC.t('p.signAccounts')) + '</div><div>' + PC.esc(PC.t('p.signFinance')) + '</div><div>' + PC.esc(PC.t('p.signPayee')) + '</div></div>' +
+    '<div class="sign"><div>' + PC.esc(PC.t('p.signGM')) + '</div><div>' + PC.esc(PC.t('p.signFinance')) + '</div><div>' + PC.esc(PC.t('p.signEmployee')) + '</div><div>' + PC.esc(PC.t('p.signPayee')) + '</div></div>' +
     '<div class="pv-foot">' + PC.esc(PC.t('p.printedFrom')) + ' — ' + PC.fmtDate(new Date().toISOString()) + '</div></div>';
   closeModal();
   printHTML(html);
 }
 function printReport(s) {
   var list = repList(s);
-  var total = 0, petty = 0, check = 0;
-  list.forEach(function (r) { var a = PC.num(r.amount); total += a; if (r.type === 'check') check += a; else petty += a; });
+  var total = 0, petty = 0, check = 0, transfer = 0;
+  list.forEach(function (r) {
+    var a = PC.num(r.amount); total += a;
+    if (r.type === 'check') check += a; else if (r.type === 'transfer') transfer += a; else petty += a;
+  });
   var label = PC.dayRangeLabel(repRange(s).from, repRange(s).to);
   var rows = list.map(function (r) {
     return '<tr><td>' + PC.esc(r.number) + '</td><td>' + PC.esc(PC.typeLabel(r.type)) + '</td><td>' + PC.esc(r.customerName) + '</td><td>' + PC.money(r.amount) + '</td><td>' + PC.esc(PC.statusLabel(r.status)) + '</td><td>' + PC.fmtDate(r.createdAt) + '</td></tr>';
@@ -1026,6 +1050,7 @@ function printReport(s) {
       '<tr><th>' + PC.esc(PC.t('p.total')) + '</th><td><b>' + moneyOf(total, s) + '</b></td></tr>' +
       '<tr><th>' + PC.esc(PC.t('p.petty')) + '</th><td>' + moneyOf(petty, s) + '</td></tr>' +
       '<tr><th>' + PC.esc(PC.t('p.checks')) + '</th><td>' + moneyOf(check, s) + '</td></tr>' +
+      '<tr><th>' + PC.esc(PC.t('p.transfer')) + '</th><td>' + moneyOf(transfer, s) + '</td></tr>' +
     '</tbody></table>' +
     '<table style="margin-top:14px"><thead><tr><th style="width:auto">' + PC.esc(PC.t('rep.col.number')) + '</th><th style="width:auto">' + PC.esc(PC.t('rep.col.type')) + '</th><th style="width:auto">' + PC.esc(PC.t('rep.col.payee')) + '</th><th style="width:auto">' + PC.esc(PC.t('rep.col.amount')) + '</th><th style="width:auto">' + PC.esc(PC.t('rep.col.status')) + '</th><th style="width:auto">' + PC.esc(PC.t('rep.col.date')) + '</th></tr></thead><tbody>' +
     (rows || '<tr><td colspan="6">' + PC.esc(PC.t('p.none')) + '</td></tr>') + '</tbody></table>' +
@@ -1068,6 +1093,17 @@ document.addEventListener('click', function (e) {
         ? (roleOf(s) === 'accounts' ? PC.t('t.approved.accounts') : PC.t('t.approved.finance'))
         : (action === 'return' ? PC.t('t.returned') : PC.t('t.rejected'));
       toast(msg, action === 'reject' ? 'err' : 'ok');
+    }).catch(function (err) {
+      t.disabled = false;
+      toast((err && err.message) ? err.message : PC.t('t.actionErr'), 'err');
+    });
+    return;
+  }
+  if (act === 'cancel-req') {
+    if (!window.confirm(PC.t('req.cancel.confirm'))) return;
+    t.disabled = true;
+    Promise.resolve(a.decide(id, 'cancel', '')).then(function () {
+      closeModal(); toast(PC.t('t.cancelled'), 'ok');
     }).catch(function (err) {
       t.disabled = false;
       toast((err && err.message) ? err.message : PC.t('t.actionErr'), 'err');
