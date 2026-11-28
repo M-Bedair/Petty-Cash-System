@@ -62,12 +62,20 @@ PC.createFirebaseStore = function (cfg) {
     }, { merge: true });
   }
 
+  /* بدون orderBy: أي ترتيب مع شرط يساوي يحتاج فهرس مركب في Firestore،
+     وغيابه كان بيخلي الاستعلام يفشل والطلبات متظهرش. الترتيب بيتم في الواجهة. */
   function requestsQuery(session) {
     var col = db.collection('requests');
-    if (session.role === 'employee') return col.where('createdByUid', '==', session.uid).orderBy('createdAt', 'desc');
-    if (session.role === 'accounts') return col.where('status', '==', 'pending_accounts').orderBy('createdAt', 'desc');
-    if (session.role === 'finance') return col.where('status', '==', 'pending_finance').orderBy('createdAt', 'desc');
-    return col.orderBy('createdAt', 'desc');
+    if (session.role === 'employee') return col.where('createdByUid', '==', session.uid);
+    if (session.role === 'accounts') return col.where('status', '==', 'pending_accounts');
+    if (session.role === 'finance') return col.where('status', '==', 'pending_finance');
+    return col;
+  }
+
+  function errText(err, what) {
+    var code = (err && err.code) ? String(err.code) : 'error';
+    if (code === 'failed-precondition') return PC.t('err.loadTitle') + ' — ' + what + ': ' + code + ' (index)';
+    return PC.t('err.loadTitle') + ' — ' + what + ': ' + code;
   }
 
   function createAuthUser(email, password) {
@@ -130,7 +138,13 @@ PC.createFirebaseStore = function (cfg) {
       return auth.sendPasswordResetEmail(email).catch(function (err) { throw new Error(authError(err)); });
     },
 
-    subscribe: function (cb, session) {
+    subscribe: function (cb, session, onErr) {
+      function fail(what) {
+        return function (err) {
+          if (window.console) console.error(what, err);
+          if (onErr) onErr(errText(err, what));
+        };
+      }
       var data = { requests: [], customers: [], settings: Object.assign({}, PC.DEFAULT_SETTINGS) };
       function push() {
         cb({
@@ -142,15 +156,15 @@ PC.createFirebaseStore = function (cfg) {
       var u1 = requestsQuery(session).onSnapshot(function (snap) {
         data.requests = snap.docs.map(function (d) { var o = d.data(); o.id = d.id; return o; });
         push();
-      }, function (err) { console.warn('requests:', err.code || err.message); });
+      }, fail('requests'));
       var u2 = db.collection('customers').onSnapshot(function (snap) {
         data.customers = snap.docs.map(function (d) { var o = d.data(); o.id = d.id; return o; });
         push();
-      }, function (err) { console.warn('customers:', err.code || err.message); });
+      }, fail('customers'));
       var u3 = db.collection('settings').doc('app').onSnapshot(function (doc) {
         data.settings = doc.exists ? Object.assign({}, PC.DEFAULT_SETTINGS, doc.data()) : Object.assign({}, PC.DEFAULT_SETTINGS);
         push();
-      }, function (err) { console.warn('settings:', err.code || err.message); });
+      }, fail('settings'));
       return function () { u1(); u2(); u3(); };
     },
 
@@ -172,11 +186,18 @@ PC.createFirebaseStore = function (cfg) {
           history: [{ at: now, role: 'employee', action: 'created', note: '', by: actor.name }]
         };
         return db.collection('requests').add(record).then(function (ref) {
-          return upsertCustomer(payload).then(function () {
-            record.id = ref.id;
-            return record;
-          });
+          record.id = ref.id;
+          /* ملف العميل مش حرج: لو فشل ما نضيّعش الطلب اللي اتحفظ */
+          return upsertCustomer(payload).catch(function (e) {
+            if (window.console) console.warn('customer upsert:', e && (e.code || e.message));
+          }).then(function () { return record; });
         });
+      }).catch(function (err) {
+        var code = (err && err.code) ? String(err.code) : '';
+        if (code === 'permission-denied') throw new Error(PC.t('err.createDenied'));
+        if (code === 'failed-precondition') throw new Error(PC.t('err.loadTitle') + ' — counters: ' + code);
+        if (code === 'unavailable' || code === 'deadline-exceeded') throw new Error(PC.t('err.network'));
+        throw err;
       });
     },
 
