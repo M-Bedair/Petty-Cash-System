@@ -10,7 +10,7 @@
 window.PC = window.PC || {};
 
 window.PC_CONFIG = {
-  firebaseConfig = {
+  firebaseConfig:{
   apiKey: "AIzaSyA7gU47VNAkDLPtujZaMOFf6zzIMXSBn5I",
   authDomain: "retac-cash-web.firebaseapp.com",
   projectId: "retac-cash-web",
