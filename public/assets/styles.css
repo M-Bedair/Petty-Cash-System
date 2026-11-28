@@ -1,5 +1,6 @@
 
 :root{
+  --brand-logo-h:64px;
   --brand:#0f4c75; --brand-2:#1b6ca8; --brand-soft:#e9f2f9;
   --bg:#eef2f7; --card:#fff; --ink:#101c2b; --muted:#6b7c8f; --line:#dfe7ef;
   --ok:#127a3d; --ok-bg:#e6f6ec; --warn:#a95b06; --warn-bg:#fdf1dd;
@@ -34,11 +35,11 @@ a{color:var(--brand-2)}
 }
 .brand{display:flex; align-items:center; gap:12px; min-width:0}
 .logo{
-  width:44px; height:44px; border-radius:13px; flex:none;
+  width:64px; height:64px; border-radius:18px; flex:none;
   background:linear-gradient(145deg,var(--brand),var(--brand-2));
   display:grid; place-items:center; color:#fff; box-shadow:0 4px 12px rgba(15,76,117,.28);
 }
-.logo svg{width:24px;height:24px}
+.logo svg{width:30px;height:30px}
 .brand h1{margin:0; font-size:17px; font-weight:800; letter-spacing:-.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .brand p{margin:0; font-size:12.5px; color:var(--muted); font-weight:600}
 .roles{margin-inline-start:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
@@ -52,7 +53,7 @@ a{color:var(--brand-2)}
 .seg button.on{background:#fff; color:var(--brand); box-shadow:var(--shadow-sm)}
 
 /* ============ tabs ============ */
-.tabs{background:#fff; border-bottom:1px solid var(--line); position:sticky; top:69px; z-index:35}
+.tabs{background:#fff; border-bottom:1px solid var(--line); position:sticky; top:calc(var(--brand-logo-h) + 25px); z-index:35}
 .tabs-in{
   max-width:none; margin:0 auto; padding:0 24px; display:flex; gap:4px; overflow-x:auto;
   scrollbar-width:none;
@@ -310,9 +311,10 @@ table.tbl tfoot td{border-top:2px solid var(--line); border-bottom:0; font-weigh
   body{font-size:14.5px}
   .topbar-in{padding:10px 14px; gap:10px}
   .brand h1{font-size:15px}
-  .logo{width:38px;height:38px;border-radius:11px}
-  .logo.has-img{--lg-h:34px}
-  .auth-brand .logo.has-img{--lg-h:48px}
+  .logo{width:48px;height:48px;border-radius:14px}
+  .logo svg{width:24px;height:24px}
+  :root{--brand-logo-h:48px}
+  .logo .logo-fb svg{width:26px; height:26px}
   .roles{width:100%; margin-inline-start:0}
   .roles-label{display:none}
   .seg{width:100%}
@@ -362,6 +364,9 @@ table.tbl tfoot td{border-top:2px solid var(--line); border-bottom:0; font-weigh
   radial-gradient(1200px 500px at 100% -10%, #dfeaf4 0%, rgba(223,234,244,0) 60%), var(--bg)}
 .auth-card{width:100%; max-width:420px; background:#fff; border:1px solid var(--line); border-radius:20px; box-shadow:0 20px 50px rgba(16,28,43,.12); padding:28px}
 .auth-brand{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+.auth-brand-center{flex-direction:column; align-items:center; text-align:center; gap:14px; margin-bottom:22px}
+.auth-brand-center p{margin:0; font-size:12.5px; color:var(--muted); font-weight:700}
+.auth-brand-center h2{margin:0 0 2px}
 .auth-card h2{margin:0 0 4px; font-size:20px; font-weight:800}
 .auth-card .sub{margin:0 0 20px; font-size:13.5px; color:var(--muted); font-weight:600}
 .auth-card .field{margin-bottom:14px}
@@ -517,22 +522,63 @@ html[dir="ltr"] .timeline li .tl-dot{inset-inline-start:3px}
 /* ============ الشعار ============ */
 .logo{overflow:hidden; position:relative}
 .logo .logo-fb{display:grid; place-items:center; width:100%; height:100%}
-.logo .logo-fb svg{width:24px; height:24px}
+.logo .logo-fb svg{width:32px; height:32px}
 .logo img.logo-img{display:none}
 .logo.has-img{
-  --lg-h:42px;
+  --lg-h:var(--brand-logo-h);
   width:auto; height:auto; padding:0; border-radius:0;
   background:transparent; box-shadow:none;
 }
 .logo.has-img img.logo-img{display:block; height:var(--lg-h); width:auto; max-width:none; object-fit:contain}
 .logo.has-img img.logo-dk{display:none}
 .logo.has-img .logo-fb{display:none}
-.auth-brand .logo.has-img{--lg-h:58px}
+.auth-brand .logo.has-img{--lg-h:110px}
 /* الوضع الليلي: نسخة الشعار بألوان فاتحة، ولو مش موجودة يفضل الشعار العادي */
 [data-theme="dark"] .logo.has-img img.logo-lt{display:none}
 [data-theme="dark"] .logo.has-img img.logo-dk{display:block}
 [data-theme="dark"] .logo.has-img.no-dk img.logo-lt{display:block}
 [data-theme="dark"] .logo.has-img.no-dk img.logo-dk{display:none}
+
+/* ============ مقياس أكبر على شاشات اللابتوب ============ */
+@media (min-width:1100px){
+  body{font-size:16.5px}
+  .brand h1{font-size:19px}
+  .brand p{font-size:13.5px}
+  .seg button{font-size:14.5px; padding:8px 16px}
+  .tab{padding:15px 16px 13px; font-size:16px}
+  .tab .cnt{font-size:12.5px; min-width:22px; height:22px}
+  .page-head h2{font-size:27px}
+  .page-head p{font-size:15px}
+  .btn{font-size:15.5px; padding:12px 20px; border-radius:12px}
+  .btn svg{width:18px; height:18px}
+  .btn-sm{padding:9px 14px; font-size:14px}
+  .btn-xs{padding:7px 12px; font-size:13px}
+  .badge{font-size:13.5px; padding:5px 12px; gap:7px}
+  .badge .dot{width:7px; height:7px}
+  .chip{padding:8px 16px; font-size:14px}
+  .list{gap:14px}
+  .req{padding:20px 22px; border-radius:16px}
+  .req-id{font-size:15px}
+  .req-body{gap:20px}
+  .req-amt{font-size:26px}
+  .req-amt small{font-size:14px}
+  .req-who{font-size:17px}
+  .req-who span{font-size:14.5px}
+  .req-why{font-size:15px}
+  .req-meta{font-size:14px}
+  .req-foot{margin-top:14px; padding-top:14px}
+  .kpi{padding:18px 18px 16px}
+  .kpi .k-top{font-size:13.5px}
+  .kpi .k-val{font-size:28px}
+  .kpi .k-sub{font-size:13px}
+  .pad{padding:26px}
+  .inp{font-size:15.5px; padding:12px 14px}
+  .note-line{font-size:14px}
+  table.tbl{font-size:15px}
+  .empty{padding:64px 24px}
+  .empty h3{font-size:19px}
+  .foot{font-size:13px}
+}
 
 /* ============ شاشات عريضة ============ */
 @media (min-width:1500px){
