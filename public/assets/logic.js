@@ -4,8 +4,8 @@
    ============================================================ */
 window.PC = window.PC || {};
 
-PC.TYPE = { petty: { code: 'PC', cls: 't-petty' }, check: { code: 'CH', cls: 't-check' } };
-PC.TYPE_KEYS = ['petty', 'check'];
+PC.TYPE = { petty: { code: 'PC', cls: 't-petty' }, check: { code: 'CH', cls: 't-check' }, transfer: { code: 'TR', cls: 't-transfer' } };
+PC.TYPE_KEYS = ['petty', 'check', 'transfer'];
 PC.STATUS = {
   pending_accounts:  { cls: 'st-amber',  acc: 'acc-amber' },
   pending_finance:   { cls: 'st-blue',   acc: 'acc-blue' },
@@ -13,9 +13,10 @@ PC.STATUS = {
   rejected_accounts: { cls: 'st-red',    acc: 'acc-red' },
   rejected_finance:  { cls: 'st-red',    acc: 'acc-red' },
   approved:          { cls: 'st-green',  acc: 'acc-green' },
-  disbursed:         { cls: 'st-slate',  acc: 'acc-slate' }
+  disbursed:         { cls: 'st-slate',  acc: 'acc-slate' },
+  cancelled:         { cls: 'st-slate',  acc: 'acc-slate' }
 };
-PC.STATUS_KEYS = ['pending_accounts', 'pending_finance', 'returned', 'rejected_accounts', 'rejected_finance', 'approved', 'disbursed'];
+PC.STATUS_KEYS = ['pending_accounts', 'pending_finance', 'returned', 'rejected_accounts', 'rejected_finance', 'approved', 'disbursed', 'cancelled'];
 PC.ROLES = ['employee', 'accounts', 'finance', 'admin'];
 PC.DEFAULT_SETTINGS = { hotel: 'فندق ريتاك', currency: 'ج.م', currencyEn: 'EGP' };
 
@@ -37,6 +38,8 @@ PC.STR = {
   'type.check': ['شيك', 'Check'],
   'type.petty.hint': ['مبلغ نقدي يتصرف للمستفيد', 'Cash paid out to the payee'],
   'type.check.hint': ['شيك بنكي باسم المستفيد', 'Bank check issued to the payee'],
+  'type.transfer': ['تحويل بنكي', 'Bank transfer'],
+  'type.transfer.hint': ['تحويل إلى حساب المستفيد البنكي', 'Transfer to the payee\'s bank account'],
 
   'status.pending_accounts': ['بانتظار مدير الحسابات', 'Pending accounts review'],
   'status.pending_finance': ['بانتظار المدير المالي', 'Pending finance approval'],
@@ -45,6 +48,15 @@ PC.STR = {
   'status.rejected_finance': ['مرفوض من المدير المالي', 'Rejected by finance'],
   'status.approved': ['معتمد · جاهز للصرف', 'Approved · ready to pay'],
   'status.disbursed': ['تم الصرف', 'Paid'],
+  'status.cancelled': ['ملغي', 'Cancelled'],
+  'action.cancel': ['إلغاء الطلب', 'Request cancelled'],
+  'req.cancel': ['إلغاء الطلب', 'Cancel request'],
+  'req.cancel.confirm': ['هل تريد إلغاء هذا الطلب؟ لا يمكن التراجع عن الإلغاء.', 'Cancel this request? This cannot be undone.'],
+  't.cancelled': ['تم إلغاء الطلب', 'Request cancelled'],
+  'chip.cancelled': ['ملغي', 'Cancelled'],
+  'form.account.petty': ['رقم البيتي كاش', 'Petty cash no.'],
+  'form.account.check': ['رقم الشيك', 'Check no.'],
+  'form.account.ph.num': ['مثال: 1025', 'e.g. 1025'],
 
   'action.created': ['إنشاء الطلب', 'Request created'],
   'action.resubmitted': ['إعادة إرسال بعد التعديل', 'Resubmitted after changes'],
@@ -99,15 +111,15 @@ PC.STR = {
   'tab.home': ['لوحة المعلومات', 'Dashboard'],
 
   'home.sub': ['ملخص سريع للطلبات والمبالغ وما ينتظر إجراءك.', 'A quick summary of requests, amounts, and what is waiting on you.'],
-  'home.kpi.total': ['إجمالي الطلبات', 'Total requests'],
-  'home.kpi.count.sub': ['كل الفترات', 'All periods'],
-  'home.kpi.need': ['بانتظار إجرائك', 'Waiting on you'],
+  'home.kpi.total': ['إجمالي الطلبات اليوم', 'Total requests today'],
+  'home.kpi.count.sub': ['طلبات تم تسجيلها اليوم', 'Logged today'],
+  'home.kpi.need': ['بانتظار إجرائك', 'Waiting for your action'],
   'home.kpi.need.sub': ['في قائمتك الآن', 'In your queue now'],
   'home.kpi.ready': ['معتمد وجاهز للصرف', 'Approved and ready'],
-  'home.kpi.amount': ['إجمالي المبالغ', 'Total amount'],
-  'home.queue': ['بانتظار إجرائك', 'Waiting on you'],
+  'home.kpi.amount': ['إجمالي مبلغ الطلبات', 'Total required amount'],
+  'home.queue': ['بانتظار إجرائك', 'Waiting for your action'],
   'home.recent': ['آخر الطلبات', 'Recent requests'],
-  'home.empty': ['ابدأ بأول طلب بيتي كاش أو شيك، وسيظهر هنا ملخص الطلبات والمبالغ.', 'Start your first petty cash or check request; a summary of requests and amounts will appear here.'],
+  'home.empty': ['ابدأ بأول طلب بيتي كاش أو شيك أو تحويل بنكي، وسيظهر هنا ملخص الطلبات والمبالغ.', 'Start your first petty cash, check or bank transfer request; a summary of requests and amounts will appear here.'],
   'home.none.queue': ['لا يوجد ما ينتظر إجراءك الآن.', 'Nothing is waiting on you right now.'],
   'home.viewAll': ['عرض كل الطلبات', 'View all requests'],
 
@@ -132,7 +144,7 @@ PC.STR = {
   'req.returnReason': ['سبب الإرجاع: ', 'Return reason: '],
   'req.rejectReason': ['سبب الرفض: ', 'Rejection reason: '],
   'req.empty.employee.title': ['لا توجد طلبات بعد', 'No requests yet'],
-  'req.empty.employee.body': ['ابدأ بأول طلب بيتي كاش أو شيك، وسيُحال تلقائيًا إلى مدير الحسابات ثم المدير المالي.', 'Start your first petty cash or check request. It goes to the accounts manager, then to finance.'],
+  'req.empty.employee.body': ['ابدأ بأول طلب بيتي كاش أو شيك أو تحويل بنكي، وسيُحال تلقائيًا إلى مدير الحسابات ثم المدير المالي.', 'Start your first petty cash, check or bank transfer request. It goes to the accounts manager, then to finance.'],
   'req.empty.manager.title': ['لا يوجد ما يحتاج قرارك الآن', 'Nothing needs your decision right now'],
   'req.empty.manager.body': ['أي طلب جديد سيظهر هنا فورًا.', 'New requests show up here automatically.'],
   'req.empty.none.title': ['لا توجد نتائج مطابقة', 'No matches'],
@@ -140,7 +152,7 @@ PC.STR = {
   'req.showAll': ['عرض كل الطلبات', 'Show all requests'],
 
   'chip.all': ['كل الطلبات', 'All'],
-  'chip.action': ['يحتاج إجراء', 'Needs action'],
+  'chip.action': ['بانتظار إجرائك', 'Waiting for your action'],
   'chip.pending': ['قيد المراجعة', 'In review'],
   'chip.approved': ['معتمد', 'Approved'],
   'chip.rejected': ['مرفوض', 'Rejected'],
@@ -149,7 +161,7 @@ PC.STR = {
 
   'form.title.new': ['طلب جديد', 'New request'],
   'form.title.edit': ['تعديل الطلب {n}', 'Edit request {n}'],
-  'form.sub.new': ['سجّل طلب بيتي كاش أو شيك، وسيراه مدير الحسابات فورًا.', 'Log a petty cash or check request and the accounts manager sees it right away.'],
+  'form.sub.new': ['سجّل طلب بيتي كاش أو شيك أو تحويل بنكي، وسيراه مدير الحسابات فورًا.', 'Log a petty cash, check or bank transfer request and the accounts manager sees it right away.'],
   'form.sub.edit': ['عدّل البيانات المطلوبة وأعد الإرسال، وسيعود إلى مدير الحسابات مرة أخرى.', 'Update the details and resubmit; it goes back to the accounts manager.'],
   'form.type': ['نوع الطلب', 'Request type'],
   'form.beneficiary': ['اسم المستفيد / العميل', 'Payee name'],
@@ -169,7 +181,7 @@ PC.STR = {
   'form.note.accounts': ['ملاحظة مدير الحسابات: ', 'Accounts note: '],
   'form.afterSave': ['سيصل إلى مدير الحسابات فورًا بعد الحفظ', 'Goes to the accounts manager as soon as you save'],
   'form.err.name': ['اكتب اسم المستفيد', 'Enter the payee name'],
-  'form.err.account': ['اكتب رقم الحساب', 'Enter the account number'],
+  'form.err.account': ['اكتب الرقم المطلوب', 'Enter the number'],
   'form.err.amount': ['أدخل مبلغًا صحيحًا أكبر من صفر', 'Enter a valid amount above zero'],
   'form.err.reason': ['اكتب سبب الصرف ليكون واضحًا للمراجعة', 'Add a reason so the review is clear'],
   'form.err.fill': ['أكمل البيانات الناقصة أولًا', 'Fill in the missing fields first'],
@@ -213,11 +225,12 @@ PC.STR = {
   'rep.kpi.count': ['عدد الطلبات', 'Requests'],
   'rep.kpi.count.sub': ['طلب في الفترة', 'in this period'],
   'rep.kpi.total': ['إجمالي المبالغ', 'Total amount'],
-  'rep.kpi.total.sub': ['بيتي كاش + شيكات', 'petty cash + checks'],
+  'rep.kpi.total.sub': ['بيتي كاش + شيكات + تحويلات', 'petty cash + checks + transfers'],
   'rep.kpi.petty': ['بيتي كاش', 'Petty cash'],
   'rep.kpi.check': ['شيكات', 'Checks'],
+  'rep.kpi.transfer': ['تحويل بنكي', 'Bank transfers'],
   'rep.byStatus': ['التوزيع حسب الحالة', 'Breakdown by status'],
-  'rep.split': ['بيتي كاش مقابل الشيكات', 'Petty cash vs checks'],
+  'rep.split': ['توزيع المبالغ حسب نوع الصرف', 'Amounts by payment type'],
   'rep.details': ['تفاصيل طلبات', 'Requests in'],
   'rep.none': ['لا توجد طلبات في هذه الفترة.', 'No requests in this period.'],
   'rep.none.hint': ['جرّب فترة أخرى بالتواريخ أعلى الصفحة.', 'Try a different date range above.'],
@@ -226,6 +239,8 @@ PC.STR = {
   'rep.pettyTotal': ['إجمالي البيتي كاش', 'Petty cash total'],
   'rep.checkCount': ['عدد الشيكات', 'Checks'],
   'rep.checkTotal': ['إجمالي الشيكات', 'Checks total'],
+  'rep.transferCount': ['عدد التحويلات البنكية', 'Bank transfers'],
+  'rep.transferTotal': ['إجمالي التحويلات البنكية', 'Bank transfers total'],
   'rep.col.number': ['رقم الطلب', 'Request'],
   'rep.col.type': ['النوع', 'Type'],
   'rep.col.payee': ['المستفيد', 'Payee'],
@@ -255,11 +270,11 @@ PC.STR = {
   'set.mode.demo': ['تجريبي', 'Demo'],
   'set.mode.firebase': ['Firebase', 'Firebase'],
   'set.how': ['كيف يعمل النظام', 'How it works'],
-  'set.step1': ['يسجّل الموظف الطلب (بيتي كاش أو شيك) ببيانات المستفيد والمبلغ والبيان.', 'The employee logs a request (petty cash or check) with the payee, amount and reason.'],
+  'set.step1': ['يسجّل الموظف الطلب (بيتي كاش أو شيك أو تحويل بنكي) ببيانات المستفيد والمبلغ والبيان.', 'The employee logs a request (petty cash, check or bank transfer) with the payee, amount and reason.'],
   'set.step2': ['يظهر الطلب لدى مدير الحسابات: يعتمده، أو يعيده للتعديل بسبب مكتوب، أو يرفضه.', 'It lands with the accounts manager: approve, return with a note, or reject.'],
   'set.step3': ['بعد اعتماد مدير الحسابات، ينتقل الطلب إلى المدير المالي للاعتماد النهائي.', 'After accounts approves, it moves to finance for final approval.'],
   'set.step4': ['بعد الاعتماد النهائي، يعود إلى صفحة الموظف بعلامة «جاهز للصرف»، وبعد الصرف يؤكد إتمامه.', 'Once fully approved it returns to the employee marked ready to pay; they confirm the payout.'],
-  'set.step5': ['تجمع صفحة التقارير أعداد ومبالغ البيتي كاش والشيكات لكل شهر.', 'Reports total the counts and amounts of petty cash and checks per month.'],
+  'set.step5': ['تجمع صفحة التقارير أعداد ومبالغ البيتي كاش والشيكات والتحويلات البنكية خلال الفترة المحددة.', 'Reports total the counts and amounts of petty cash, checks and bank transfers for the selected period.'],
   'set.saved': ['تم حفظ الإعدادات', 'Settings saved'],
 
   'm.details': ['طلب {n}', 'Request {n}'],
@@ -308,6 +323,7 @@ PC.STR = {
 
   'p.voucher.petty': ['سند صرف بيتي كاش', 'Petty cash voucher'],
   'p.voucher.check': ['سند صرف شيك', 'Check voucher'],
+  'p.voucher.transfer': ['سند صرف تحويل بنكي', 'Bank transfer voucher'],
   'p.number': ['رقم السند', 'Voucher no.'],
   'p.date': ['التاريخ', 'Date'],
   'p.type': ['نوع الطلب', 'Type'],
@@ -319,10 +335,10 @@ PC.STR = {
   'p.accApproval': ['اعتماد مدير الحسابات', 'Accounts approval'],
   'p.finApproval': ['الاعتماد المالي', 'Finance approval'],
   'p.reason': ['البيان', 'Description'],
-  'p.signEmployee': ['توقيع الموظف', 'Employee'],
-  'p.signAccounts': ['مدير الحسابات', 'Accounts manager'],
-  'p.signFinance': ['المدير المالي', 'Finance manager'],
-  'p.signPayee': ['توقيع المستلم', 'Received by'],
+  'p.signEmployee': ['الموظف', 'Employee'],
+  'p.signGM': ['المدير العام', 'General Manager'],
+  'p.signFinance': ['مدير الإدارة المالية', 'Director of Finance'],
+  'p.signPayee': ['المستلم', 'Received'],
   'p.printedFrom': ['طُبع من نظام البيتي كاش والشيكات', 'Printed from the petty cash & checks system'],
   'p.report.title': ['تقرير البيتي كاش والشيكات', 'Petty cash & checks report'],
   'p.period': ['الفترة', 'Period'],
@@ -331,6 +347,7 @@ PC.STR = {
   'p.total': ['إجمالي المبالغ', 'Total amount'],
   'p.petty': ['بيتي كاش', 'Petty cash'],
   'p.checks': ['شيكات', 'Checks'],
+  'p.transfer': ['تحويلات بنكية', 'Bank transfers'],
   'p.none': ['لا توجد طلبات في هذه الفترة', 'No requests in this period'],
   'p.allPeriods': ['كل الفترات', 'All time']
 };
@@ -357,6 +374,7 @@ PC.t = function (key, vars) {
 };
 PC.dir = function () { return PC.lang === 'ar' ? 'rtl' : 'ltr'; };
 PC.typeLabel = function (k) { return PC.t('type.' + k); };
+PC.accLabel = function (type) { return PC.t(type === 'petty' ? 'form.account.petty' : (type === 'check' ? 'form.account.check' : 'm.account')); };
 PC.statusLabel = function (k) { return PC.t('status.' + k); };
 PC.roleLabel = function (r) { return PC.t('role.' + r); };
 PC.actionLabel = function (a) { return PC.t('action.' + a); };
@@ -387,6 +405,7 @@ PC.nextStatus = function (current, role, action) {
   if (role === 'employee') {
     if (action === 'disburse' && current === 'approved') return 'disbursed';
     if (action === 'resubmit' && current === 'returned') return 'pending_accounts';
+    if (action === 'cancel' && (current === 'pending_accounts' || current === 'returned')) return 'cancelled';
   }
   return null;
 };
