@@ -21,8 +21,8 @@
       page: 'home',
       filter: 'all',
       q: '',
-      repMonth: PC.monthKey(new Date()),
-      repAll: false,
+      repFrom: PC.monthStartISO(),
+      repTo: PC.monthEndISO(),
       editId: null
     }
   };
