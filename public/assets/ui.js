@@ -191,6 +191,8 @@ PC.render = function (state, actions) {
   view.innerHTML = shell(state);
   initLogos();
   bindPage(state);
+  dpS.open = null;
+  dpEnhance();
   gsAfterRender(state);
 };
 
@@ -580,6 +582,136 @@ document.addEventListener('change', function (e) {
   if (e.target && e.target.id === 'umFile' && e.target.files && e.target.files[0]) umProcess(e.target.files[0]);
 });
 
+/* ======================= date picker (Latin digits, follows app language) ======================= */
+var dpS = { open: null, y: 0, m: 0 };
+(function () {
+  var css = '.dp{position:relative;display:flex;align-items:center}' +
+    '.dp .inp{width:100%;padding-left:12px;padding-right:42px;text-align:left}' +
+    '.dp-btn{position:absolute;right:6px;left:auto;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;border-radius:8px}' +
+    '.dp-btn:hover{background:var(--brand-soft);color:var(--brand)}.dp-btn svg{width:18px;height:18px}' +
+    '.dp-pop{position:absolute;top:calc(100% + 6px);right:0;z-index:90;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px;width:280px}' +
+    '.dp-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:800;font-size:14.5px}' +
+    '.dp-nv{width:32px;height:32px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;cursor:pointer;font:inherit;font-weight:800}' +
+    '.dp-nv:hover{background:var(--brand-soft)}' +
+    '.dp-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}' +
+    '.dp-w{font-size:11.5px;color:var(--muted);font-weight:700;padding:4px 0}' +
+    '.dp-d{border:0;background:none;color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;padding:7px 0;border-radius:8px;cursor:pointer}' +
+    '.dp-d:hover{background:var(--brand-soft)}.dp-d.today{box-shadow:inset 0 0 0 1.5px var(--brand-2)}.dp-d.sel{background:var(--brand);color:#fff}' +
+    '.dp-ft{display:flex;justify-content:center;margin-top:6px}.dp-ft button{border:0;background:none;color:var(--brand);font:inherit;font-weight:800;font-size:13px;cursor:pointer;padding:4px 10px}';
+  var el = document.createElement('style'); el.textContent = css; document.head.appendChild(el);
+})();
+var DP_MON = {
+  ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+};
+var DP_WK = {
+  ar: ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'],   /* Saturday first */
+  en: ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr']
+};
+function dpFmt(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+function dpParse(txt) {
+  var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(txt || ''); if (!m) return '';
+  var d = +m[1], mo = +m[2], y = +m[3], dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+  return m[3] + '-' + m[2] + '-' + m[1];
+}
+function dpCommit(hid, iso) {
+  if (!iso || hid.value === iso) return;
+  hid.value = iso;
+  hid.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function dpEnhance() {
+  var list = document.querySelectorAll('input[type="date"]');
+  for (var i = 0; i < list.length; i++) {
+    (function (hid) {
+      var id = hid.id, cls = hid.className;
+      hid.type = 'hidden';
+      var wrap = document.createElement('div'); wrap.className = 'dp'; wrap.setAttribute('data-dp', id);
+      wrap.innerHTML = '<input class="' + PC.esc(cls) + ' num" type="text" inputmode="numeric" dir="ltr" maxlength="10" autocomplete="off" placeholder="DD/MM/YYYY" id="' + PC.esc(id) + '-v" value="' + PC.esc(dpFmt(hid.value)) + '">' +
+        '<button type="button" class="dp-btn" data-act="dp-open" data-dp="' + PC.esc(id) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>';
+      hid.parentNode.insertBefore(wrap, hid);
+      var lab = hid.parentNode.querySelector('label[for="' + id + '"]'); if (lab) lab.setAttribute('for', id + '-v');
+      var vis = wrap.querySelector('input');
+      vis.addEventListener('input', function () {
+        var d = vis.value.replace(/\D/g, '').slice(0, 8), o = d;
+        if (d.length > 4) o = d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4);
+        else if (d.length > 2) o = d.slice(0, 2) + '/' + d.slice(2);
+        vis.value = o;
+        var iso = dpParse(o); if (iso) dpCommit(hid, iso);
+      });
+      vis.addEventListener('blur', function () { var iso = dpParse(vis.value); if (!iso) vis.value = dpFmt(hid.value); });
+    })(list[i]);
+  }
+}
+function dpPopHTML(hid) {
+  var L = PC.lang === 'ar' ? 'ar' : 'en';
+  var y = dpS.y, m = dpS.m, first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
+  var off = (first.getDay() + 1) % 7; /* Saturday-first */
+  var sel = hid.value, today = PC.todayISO();
+  var h = '<div class="dp-hd"><button type="button" class="dp-nv" data-act="dp-prev">' + (PC.lang === 'ar' ? '&rsaquo;' : '&lsaquo;') + '</button><span>' + DP_MON[L][m] + ' ' + y + '</span><button type="button" class="dp-nv" data-act="dp-next">' + (PC.lang === 'ar' ? '&lsaquo;' : '&rsaquo;') + '</button></div><div class="dp-g">';
+  DP_WK[L].forEach(function (w) { h += '<span class="dp-w">' + w + '</span>'; });
+  for (var i = 0; i < off; i++) h += '<span></span>';
+  for (var d = 1; d <= days; d++) {
+    var iso = y + '-' + PC.p2(m + 1) + '-' + PC.p2(d);
+    h += '<button type="button" class="dp-d' + (iso === today ? ' today' : '') + (iso === sel ? ' sel' : '') + '" data-act="dp-pick" data-iso="' + iso + '">' + d + '</button>';
+  }
+  return h + '</div><div class="dp-ft"><button type="button" data-act="dp-today">' + (L === 'ar' ? 'اليوم' : 'Today') + '</button></div>';
+}
+function dpRender() {
+  var old = document.querySelector('.dp-pop'); if (old) old.remove();
+  if (!dpS.open) return;
+  var wrap = document.querySelector('.dp[data-dp="' + dpS.open + '"]'), hid = PC.el(dpS.open);
+  if (!wrap || !hid) { dpS.open = null; return; }
+  var pop = document.createElement('div'); pop.className = 'dp-pop'; pop.setAttribute('dir', PC.dir());
+  pop.innerHTML = dpPopHTML(hid); wrap.appendChild(pop);
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest ? e.target.closest('[data-act]') : null;
+  var act = t && t.getAttribute('data-act');
+  if (act === 'dp-open') {
+    var id = t.getAttribute('data-dp');
+    if (dpS.open === id) { dpS.open = null; dpRender(); return; }
+    var hid = PC.el(id), m = /^(\d{4})-(\d{2})/.exec(hid.value || PC.todayISO());
+    dpS.open = id; dpS.y = +m[1]; dpS.m = +m[2] - 1; dpRender(); return;
+  }
+  if (act === 'dp-prev' || act === 'dp-next') {
+    dpS.m += act === 'dp-next' ? 1 : -1;
+    if (dpS.m < 0) { dpS.m = 11; dpS.y--; } else if (dpS.m > 11) { dpS.m = 0; dpS.y++; }
+    dpRender(); return;
+  }
+  if (act === 'dp-pick' || act === 'dp-today') {
+    var iso = act === 'dp-today' ? PC.todayISO() : t.getAttribute('data-iso'), hid2 = PC.el(dpS.open);
+    var v = PC.el(dpS.open + '-v'); if (v) v.value = dpFmt(iso);
+    dpS.open = null;
+    if (hid2) dpCommit(hid2, iso);
+    dpRender(); return;
+  }
+  if (dpS.open && !(e.target.closest && e.target.closest('.dp'))) { dpS.open = null; dpRender(); }
+});
+
+/* ======================= header clock ======================= */
+(function () {
+  var css = '.hclock{display:flex;flex-direction:column;align-items:center;line-height:1.2;padding:4px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);min-width:112px}' +
+    '.hclock b{font-size:17px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums}.hclock span{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}' +
+    '@media (max-width:640px){.hclock{flex-direction:row;gap:8px;padding:6px 10px}.hclock b{font-size:15px}}';
+  var el = document.createElement('style'); el.textContent = css; document.head.appendChild(el);
+})();
+function clockParts() {
+  var d = new Date(), loc = PC.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
+  return {
+    t: d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).replace(/[\u200e\u200f]/g, ''),
+    d: d.toLocaleDateString(loc, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).replace(/[\u200e\u200f]/g, '')
+  };
+}
+function clockHTML() {
+  var c = clockParts();
+  return '<div class="hclock" id="hClock" dir="ltr"><b id="hClockT">' + PC.esc(c.t) + '</b><span id="hClockD">' + PC.esc(c.d) + '</span></div>';
+}
+setInterval(function () {
+  var t = PC.el('hClockT'); if (!t) return;
+  var c = clockParts(); t.textContent = c.t; PC.el('hClockD').textContent = c.d;
+}, 1000);
+
 function demoBar() {
   return '<div class="demo-bar">' + PC.esc(PC.t('demo.bar')) + '</div>';
 }
@@ -603,7 +735,7 @@ function topbar(s, role) {
     '<div class="brand">' + logoHTML() + '<div>' +
       '<h1>' + PC.esc(hotelName(s)) + '</h1><p>' + PC.esc(PC.t('app.subtitle')) + '</p></div></div>' +
     gsBox(s) +
-    '<div class="head-right">' + ctrls + who + '</div></div></header>';
+    '<div class="head-right">' + clockHTML() + ctrls + who + '</div></div></header>';
 }
 function pendingCount(s, role) {
   if (role === 'accounts') return s.requests.filter(function (r) { return r.status === 'pending_accounts'; }).length;
@@ -754,7 +886,7 @@ function reqCard(r, s, role) {
       '<div class="req-who">' + PC.esc(r.customerName) + ' <span>· ' + (r.type === 'transfer' || !PC.TYPE[r.type] ? '' : PC.esc(PC.accLabel(r.type)) + ' ') + PC.esc(r.customerAccount) + '</span></div>' +
     '</div>' +
     '<div class="req-why">' + PC.esc(r.reason) + '</div>' + noteHTML +
-    '<div class="req-foot"><span class="req-meta">' + icon('clock') + PC.fmtDate(r.createdAt) + '</span>' +
+    '<div class="req-foot"><span class="req-meta">' + icon('clock') + PC.fmtDateTime(r.createdAt) + '</span>' +
       (acts ? '<div class="req-acts">' + acts + '</div>' : '') + '</div>' +
   '</article>';
 }
@@ -1218,7 +1350,7 @@ function openDetail(s, id) {
     [PC.t('m.payee'), PC.esc(r.customerName), ''],
     [PC.accLabel(r.type), PC.esc(r.customerAccount), 'num'],
     [PC.t('m.type'), PC.esc(PC.typeLabel(r.type)), ''],
-    [PC.t('m.date'), PC.fmtDate(r.createdAt), '']
+    [PC.t('m.date'), PC.fmtDateTime(r.createdAt), '']
   ];
   if (r.type === 'check' && r.checkDate) rows.push([PC.t('m.checkDate'), PC.fmtDate(r.checkDate), '']);
   rows.push([PC.t('m.createdBy'), PC.esc(r.createdBy || ''), '']);
@@ -1349,7 +1481,7 @@ function printVoucher(s, id) {
   });
   var rows = [
     [PC.t('p.number'), '<span class="num">' + PC.esc(r.number) + '</span>'],
-    [PC.t('p.date'), PC.fmtDate(r.createdAt)],
+    [PC.t('p.date'), PC.fmtDateTime(r.createdAt)],
     [PC.t('p.type'), PC.typeLabel(r.type)],
     [PC.t('p.payee'), PC.esc(r.customerName)],
     [PC.accLabel(r.type), '<span class="num">' + PC.esc(r.customerAccount) + '</span>'],
@@ -1357,16 +1489,16 @@ function printVoucher(s, id) {
     [PC.t('p.status'), PC.statusLabel(r.status)]
   ];
   if (r.type === 'check' && r.checkDate) rows.push([PC.t('p.checkDate'), PC.fmtDate(r.checkDate)]);
-  rows.push([PC.t('p.accApproval'), accApprove ? PC.esc(accApprove.by || '') + ' — ' + PC.fmtDate(accApprove.at) : '—']);
-  rows.push([PC.t('p.finApproval'), finApprove ? PC.esc(finApprove.by || '') + ' — ' + PC.fmtDate(finApprove.at) : '—']);
+  rows.push([PC.t('p.accApproval'), accApprove ? PC.esc(accApprove.by || '') + ' — ' + PC.fmtDateTime(accApprove.at) : '—']);
+  rows.push([PC.t('p.finApproval'), finApprove ? PC.esc(finApprove.by || '') + ' — ' + PC.fmtDateTime(finApprove.at) : '—']);
   var html = '<div class="pv"><div class="pv-head"><div><h1>' + PC.esc(hotelName(s)) + '</h1>' +
     '<div class="sub">' + PC.esc(PC.t('p.voucher.' + (PC.TYPE[r.type] ? r.type : 'petty'))) + '</div></div>' +
-    '<div class="no">' + PC.esc(PC.t('p.number')) + ': <span class="num">' + PC.esc(r.number) + '</span><br>' + PC.esc(PC.t('p.date')) + ': ' + PC.fmtDate(r.createdAt) + '</div></div>' +
+    '<div class="no">' + PC.esc(PC.t('p.number')) + ': <span class="num">' + PC.esc(r.number) + '</span><br>' + PC.esc(PC.t('p.date')) + ': ' + PC.fmtDateTime(r.createdAt) + '</div></div>' +
     '<table><tbody>' + rows.map(function (x) { return '<tr><th>' + PC.esc(x[0]) + '</th><td>' + x[1] + '</td></tr>'; }).join('') + '</tbody></table>' +
     '<div class="words"><b>' + PC.esc(PC.t('p.reason')) + ':</b> ' + PC.esc(r.reason) + '</div>' +
     '<div class="words">' + PC.esc(PC.tafqeet(r.amount)) + '</div>' +
     '<div class="sign"><div>' + PC.esc(PC.t('p.signGM')) + '</div><div>' + PC.esc(PC.t('p.signFinance')) + '</div><div>' + PC.esc(PC.t('p.signEmployee')) + '</div><div>' + PC.esc(PC.t('p.signPayee')) + '</div></div>' +
-    '<div class="pv-foot">' + PC.esc(PC.t('p.printedFrom')) + ' — ' + PC.fmtDate(new Date().toISOString()) + '</div></div>';
+    '<div class="pv-foot">' + PC.esc(PC.t('p.printedFrom')) + ' — ' + PC.fmtDateTime(new Date().toISOString()) + '</div></div>';
   closeModal();
   printHTML(html);
 }
@@ -1382,7 +1514,7 @@ function printReport(s) {
     return '<tr><td>' + PC.esc(r.number) + '</td><td>' + PC.esc(PC.typeLabel(r.type)) + '</td><td>' + PC.esc(r.customerName) + '</td><td>' + PC.money(r.amount) + '</td><td>' + PC.esc(PC.statusLabel(r.status)) + '</td><td>' + PC.fmtDate(r.createdAt) + '</td></tr>';
   }).join('');
   printHTML('<div class="pv"><div class="pv-head"><div><h1>' + PC.esc(hotelName(s)) + '</h1><div class="sub">' + PC.esc(PC.t('p.report.title')) + '</div></div>' +
-    '<div class="no">' + PC.esc(PC.t('p.period')) + ': <span dir="ltr">' + PC.esc(label) + '</span><br>' + PC.esc(PC.t('p.printedAt')) + ': ' + PC.fmtDate(new Date().toISOString()) + '</div></div>' +
+    '<div class="no">' + PC.esc(PC.t('p.period')) + ': <span dir="ltr">' + PC.esc(label) + '</span><br>' + PC.esc(PC.t('p.printedAt')) + ': ' + PC.fmtDateTime(new Date().toISOString()) + '</div></div>' +
     '<table><tbody>' +
       '<tr><th>' + PC.esc(PC.t('p.requests')) + '</th><td>' + list.length + '</td></tr>' +
       '<tr><th>' + PC.esc(PC.t('p.total')) + '</th><td><b>' + moneyOf(total, s) + '</b></td></tr>' +
