@@ -1,0 +1,110 @@
+rules_version = '2';
+
+// ============================================================
+//  قواعد أمان Firestore لنظام البيتي كاش والشيكات
+//  - كل مستخدم لازم يكون له مستند في users/{uid} فيه الدور والحالة
+//  - الحساب الموقوف (active == false) ممنوع يقرا أو يكتب أي حاجة
+//  - الموظف يشوف طلباته هو بس
+//  - مدير الحسابات يشوف الطلبات اللي بانتظار مراجعته بس
+//  - المدير المالي يشوف الطلبات اللي بانتظار اعتماده بس
+//  - مدير النظام يشوف كل الطلبات (قراءة) ويدير المستخدمين
+//  - ممنوع تغيير رقم الطلب أو صاحبه أو تاريخ إنشائه بعد الإنشاء
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+    function myDoc() {
+      return get(userPath(request.auth.uid)).data;
+    }
+    function hasProfile() {
+      return signedIn() && exists(userPath(request.auth.uid));
+    }
+    function isActive() {
+      return hasProfile() && myDoc().active == true;
+    }
+    function roleOf() {
+      return myDoc().role;
+    }
+    function hasRole(r) {
+      return isActive() && roleOf() == r;
+    }
+    function isAdmin() {
+      return hasRole('admin');
+    }
+    function hasAnyRole() {
+      return isActive() && roleOf() in ['employee', 'accounts', 'finance', 'admin'];
+    }
+    function keepsIdentity() {
+      return request.resource.data.number == resource.data.number
+        && request.resource.data.createdByUid == resource.data.createdByUid
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+    function accountsDecision() {
+      return hasRole('accounts')
+        && keepsIdentity()
+        && resource.data.status == 'pending_accounts'
+        && request.resource.data.status in ['pending_finance', 'returned', 'rejected_accounts'];
+    }
+    function financeDecision() {
+      return hasRole('finance')
+        && keepsIdentity()
+        && resource.data.status == 'pending_finance'
+        && request.resource.data.status in ['approved', 'rejected_finance'];
+    }
+    function employeeAction() {
+      return hasRole('employee')
+        && keepsIdentity()
+        && resource.data.createdByUid == request.auth.uid
+        && ((resource.data.status == 'returned' && request.resource.data.status == 'pending_accounts')
+         || (resource.data.status == 'approved' && request.resource.data.status == 'disbursed'));
+    }
+
+    // ---------- المستخدمون والأدوار ----------
+    // مدير النظام بس هو اللي ينشئ أو يعدّل مستخدم.
+    // كل واحد يقرا مستنده هو، ومدير النظام يقرا الكل.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- إعدادات الفندق ----------
+    match /settings/{docId} {
+      allow read: if hasAnyRole();
+      allow write: if isAdmin();
+    }
+
+    // ---------- العملاء (بيتحفظوا تلقائي مع كل طلب) ----------
+    match /customers/{customerId} {
+      allow read: if hasAnyRole();
+      allow create, update: if hasAnyRole();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- عدّاد ترقيم الطلبات ----------
+    match /counters/{counterId} {
+      allow read, write: if hasAnyRole();
+    }
+
+    // ---------- الطلبات ----------
+    match /requests/{requestId} {
+      allow read: if isAdmin()
+        || (hasRole('employee') && resource.data.createdByUid == request.auth.uid)
+        || (hasRole('accounts') && resource.data.status == 'pending_accounts')
+        || (hasRole('finance') && resource.data.status == 'pending_finance');
+
+      allow create: if hasRole('employee')
+        && request.resource.data.status == 'pending_accounts'
+        && request.resource.data.createdByUid == request.auth.uid;
+
+      allow update: if isAdmin() || accountsDecision() || financeDecision() || employeeAction();
+      allow delete: if isAdmin();
+    }
+  }
+}
