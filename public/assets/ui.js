@@ -1,5 +1,5 @@
 /* ============================================================
-   الواجهة: كل الشاشات والرسم والأحداث. بتتكلم مع "store" واحد
+   الواجهة: كل الشاشات والرسم والأحداث. تتعامل مع "store" واحد
    (تجريبي أو Firebase) عن طريق actions اللي بتتبعت من app.js.
    كل النصوص من PC.t() — عربي أو إنجليزي حسب اختيار المستخدم.
    ============================================================ */
@@ -34,7 +34,7 @@ var ICON = {
 (function () {
   var more = {
     'set.hotelEn': ['اسم الفندق بالإنجليزي', 'Hotel name in English'],
-    'set.hotelEn.hint': ['بيظهر في الواجهة الإنجليزية والتقارير الإنجليزية.', 'Shown in the English UI and English reports.']
+    'set.hotelEn.hint': ['يظهر في الواجهة الإنجليزية والتقارير الإنجليزية.', 'Shown in the English UI and English reports.']
   };
   for (var k in more) { PC.I18N.ar[k] = more[k][0]; PC.I18N.en[k] = more[k][1]; }
 })();
@@ -123,9 +123,9 @@ function authCtrls() {
 function loginView(s) {
   var hotel = hotelName(s);
   return '<div class="auth-wrap"><div class="auth-card">' + authCtrls() +
-    '<div class="auth-brand">' + logoHTML() + '<div>' +
-      '<h2 style="margin:0;font-size:17px">' + PC.esc(hotel) + '</h2>' +
-      '<p style="margin:0;font-size:12.5px;color:var(--muted);font-weight:700">' + PC.esc(PC.t('app.subtitle')) + '</p>' +
+    '<div class="auth-brand auth-brand-center">' + logoHTML() + '<div>' +
+      '<h2>' + PC.esc(hotel) + '</h2>' +
+      '<p>' + PC.esc(PC.t('app.subtitle')) + '</p>' +
     '</div></div>' +
     '<h2>' + PC.esc(PC.t('login.title')) + '</h2>' +
     '<p class="sub">' + PC.esc(PC.t('login.sub')) + '</p>' +
@@ -248,11 +248,10 @@ function tabs(s, role) {
 }
 function shell(s) {
   var role = roleOf(s);
-  var foot = s.mode === 'demo' ? PC.t('foot.demo') : PC.t('foot.firebase') + ' · ' + PC.esc(hotelName(s));
   return (s.mode === 'demo' ? demoBar() : '') +
     '<div class="app">' + topbar(s, role) + tabs(s, role) +
     '<main>' + pageHTML(s, role) + '</main>' +
-    '<footer class="foot">' + foot + '</footer></div>';
+    '</div>';
 }
 function pageHTML(s, role) {
   var allowed = role === 'employee'
