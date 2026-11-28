@@ -273,6 +273,11 @@ function blockedView(kind) {
     'users.edit.hint': ['الإيميل هو اسم الدخول في Firebase ومش ممكن يتغير من هنا. لو محتاج إيميل تاني: أضف مستخدم جديد بالإيميل الجديد وأوقف القديم.', 'The email is the Firebase login and cannot be changed from here. To use a different email: add a new user with the new email and disable the old one.'],
     'users.edit.note': ['الاسم الجديد يظهر في الطلبات الجديدة. الطلبات القديمة تفضل بالاسم اللي اتسجلت بيه.', 'The new name shows on new requests. Existing requests keep the name they were created with.'],
     'users.edit.saved': ['تم تعديل الاسم', 'Name updated'],
+    'um.change': ['تغيير الصورة', 'Change photo'],
+    'um.remove': ['حذف الصورة', 'Remove photo'],
+    'um.saved': ['تم حفظ الصورة', 'Photo saved'],
+    'um.err': ['تعذر حفظ الصورة', 'Could not save the photo'],
+    'um.badImg': ['اختار ملف صورة', 'Please choose an image file'],
     'gs.ph': ['ابحث في كل النظام: طلب، رقم، حساب، مبلغ، صفحة…', 'Search everything: requests, numbers, accounts, amounts, pages…'],
     'gs.pages': ['الصفحات', 'Pages'],
     'gs.page': ['صفحة', 'Page'],
@@ -473,6 +478,108 @@ document.addEventListener('keydown', function (e) {
   else if (e.key === 'Escape') { gsClose(true); e.target.blur(); }
 });
 
+
+/* ======================= user badge + profile photo ======================= */
+var um = { open: false, photos: {}, asked: {} };
+(function () {
+  var css = '.um{position:relative}' +
+    '.um-pill{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer;font:inherit;color:var(--ink)}' +
+    '.um-pill:hover{border-color:var(--brand-2)}' +
+    '.um-av{width:46px;height:46px;border-radius:50%;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--brand-2);position:relative;flex:none;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:19px;font-weight:800}' +
+    '.um-av img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}' +
+    '.um-av:after{content:"";position:absolute;bottom:0;inset-inline-end:0;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid var(--card)}' +
+    '.um-t{text-align:start;line-height:1.25}.um-nm{font-weight:800;font-size:15px;display:block}.um-rl{font-size:12.5px;color:var(--muted);font-weight:600;display:block}' +
+    '.um-ar{color:var(--muted);font-size:12px;margin-inline-start:2px}' +
+    '.um-menu{display:none;position:absolute;top:calc(100% + 8px);inset-inline-end:0;min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;z-index:80}' +
+    '.um-menu.on{display:block}' +
+    '.um-it{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:10px;border:0;background:none;font:inherit;font-weight:700;font-size:14px;color:var(--ink);cursor:pointer;text-align:start}' +
+    '.um-it:hover{background:var(--brand-soft)}.um-it.red{color:var(--danger)}.um-it svg{width:18px;height:18px}' +
+    '@media (max-width:640px){.um-pill{padding-inline-end:10px}.um-nm{font-size:14px}}';
+  var el = document.createElement('style'); el.textContent = css; document.head.appendChild(el);
+})();
+var UM_ICON = {
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+  out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>'
+};
+function umKey(uid) { return 'pc_photo_' + uid; }
+function umPhoto(s) {
+  var uid = (s.session && s.session.uid) || '';
+  if (!uid) return '';
+  if (um.photos[uid] !== undefined) return um.photos[uid];
+  var v = '';
+  try { v = localStorage.getItem(umKey(uid)) || ''; } catch (e) {}
+  um.photos[uid] = v;
+  if (s.mode !== 'demo' && !um.asked[uid] && window.firebase && firebase.firestore) {
+    um.asked[uid] = true;
+    firebase.firestore().collection('users').doc(uid).get().then(function (d) {
+      var ph = (d.exists && d.data().photo) || '';
+      if (ph !== um.photos[uid]) {
+        um.photos[uid] = ph;
+        try { if (ph) localStorage.setItem(umKey(uid), ph); else localStorage.removeItem(umKey(uid)); } catch (e) {}
+        if (cur.state) PC.render(cur.state, cur.actions);
+      }
+    }).catch(function () {});
+  }
+  return v;
+}
+function userBadge(s, role) {
+  var name = (s.session && s.session.name) || '';
+  var photo = umPhoto(s);
+  var av = '<span class="um-av">' + (photo ? '<img src="' + PC.esc(photo) + '" alt="">' : PC.esc(name.trim().charAt(0) || '?')) + '</span>';
+  var items = '<button type="button" class="um-it" data-act="um-pick">' + UM_ICON.cam + PC.esc(PC.t('um.change')) + '</button>' +
+    (photo ? '<button type="button" class="um-it" data-act="um-remove">' + UM_ICON.trash + PC.esc(PC.t('um.remove')) + '</button>' : '') +
+    (s.mode === 'demo' ? '' : '<button type="button" class="um-it red" data-act="signout">' + UM_ICON.out + PC.esc(PC.t('common.signout')) + '</button>');
+  return '<div class="um"><button type="button" class="um-pill" data-act="um-toggle">' + av +
+    '<span class="um-t"><span class="um-nm">' + PC.esc(name) + '</span><span class="um-rl">' + PC.esc(PC.roleLabel(role)) + '</span></span><span class="um-ar">&#9662;</span></button>' +
+    '<div class="um-menu' + (um.open ? ' on' : '') + '">' + items + '</div>' +
+    '<input type="file" id="umFile" accept="image/*" style="display:none"></div>';
+}
+function umSave(s, uid, data) {
+  var done = function () {
+    um.photos[uid] = data;
+    try { if (data) localStorage.setItem(umKey(uid), data); else localStorage.removeItem(umKey(uid)); } catch (e) {}
+    um.open = false; PC.render(s, cur.actions); toast(PC.t('um.saved'), 'ok');
+  };
+  if (s.mode === 'demo') { done(); return; }
+  firebase.firestore().collection('users').doc(uid).update({ photo: data }).then(done).catch(function (err) {
+    toast((err && err.message) ? err.message : PC.t('um.err'), 'err');
+  });
+}
+function umProcess(file) {
+  var s = cur.state, uid = s.session && s.session.uid;
+  if (!file || !uid) return;
+  if (!/^image\//.test(file.type)) { toast(PC.t('um.badImg'), 'err'); return; }
+  var rd = new FileReader();
+  rd.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      var n = 160, c = document.createElement('canvas'); c.width = n; c.height = n;
+      var side = Math.min(img.width, img.height), sx = (img.width - side) / 2, sy = (img.height - side) / 2;
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n);
+      g.drawImage(img, sx, sy, side, side, 0, 0, n, n);
+      umSave(s, uid, c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = function () { toast(PC.t('um.badImg'), 'err'); };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(file);
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest ? e.target.closest('[data-act]') : null;
+  var act = t && t.getAttribute('data-act');
+  var s = cur.state;
+  if (act === 'um-toggle') { um.open = !um.open; var m = document.querySelector('.um-menu'); if (m) m.classList.toggle('on', um.open); return; }
+  if (act === 'um-pick') { var f = PC.el('umFile'); if (f) f.click(); return; }
+  if (act === 'um-remove') { if (s && s.session) umSave(s, s.session.uid, ''); return; }
+  if (um.open && !(e.target.closest && e.target.closest('.um'))) {
+    um.open = false; var m2 = document.querySelector('.um-menu'); if (m2) m2.classList.remove('on');
+  }
+});
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.id === 'umFile' && e.target.files && e.target.files[0]) umProcess(e.target.files[0]);
+});
+
 function demoBar() {
   return '<div class="demo-bar">' + PC.esc(PC.t('demo.bar')) + '</div>';
 }
@@ -488,13 +595,9 @@ function topbar(s, role) {
     who = '<div class="roles"><span class="roles-label">' + PC.esc(PC.t('header.viewAs')) + '</span><div class="seg">' +
       ['employee', 'accounts', 'finance', 'admin'].map(function (r) {
         return '<button type="button" data-act="role" data-role="' + r + '" class="' + (role === r ? 'on' : '') + '">' + PC.esc(PC.roleLabel(r)) + '</button>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div></div>' + userBadge(s, role);
   } else {
-    var name = (s.session && s.session.name) || '';
-    var initial = name.trim().charAt(0) || '?';
-    who = '<div class="roles"><div class="user-chip"><span class="av">' + PC.esc(initial) + '</span>' +
-      '<span><span class="un">' + PC.esc(name) + '</span><br><span class="ur">' + PC.esc(PC.roleLabel(role)) + '</span></span></div>' +
-      '<button class="link-btn" data-act="signout">' + PC.esc(PC.t('common.signout')) + '</button></div>';
+    who = '<div class="roles">' + userBadge(s, role) + '</div>';
   }
   return '<header class="topbar"><div class="topbar-in">' +
     '<div class="brand">' + logoHTML() + '<div>' +
