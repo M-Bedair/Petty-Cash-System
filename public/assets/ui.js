@@ -1601,8 +1601,20 @@ function printHTML(html) {
   pa.setAttribute('dir', PC.dir());
   pa.setAttribute('lang', PC.lang === 'ar' ? 'ar' : 'en');
   pa.innerHTML = html;
-  window.print();
+  var imgs = pa.querySelectorAll('img'), left = imgs.length, fired = false;
+  function go() { if (fired) return; fired = true; window.print(); }
+  if (!left) { go(); return; }
+  Array.prototype.forEach.call(imgs, function (im) {
+    if (im.complete) { if (--left <= 0) go(); return; }
+    im.onload = im.onerror = function () { if (--left <= 0) go(); };
+  });
+  setTimeout(go, 1500);
 }
+(function () {
+  var el = document.createElement('style');
+  el.textContent = '@media print{.pv-brand{display:flex;align-items:center;gap:14px}.pv-logo{height:62px;width:auto;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+  document.head.appendChild(el);
+})();
 function printVoucher(s, id) {
   var r = s.requests.filter(function (x) { return x.id === id; })[0];
   if (!r) return;
@@ -1623,8 +1635,8 @@ function printVoucher(s, id) {
   if (r.type === 'check' && r.checkDate) rows.push([PC.t('p.checkDate'), PC.fmtDate(r.checkDate)]);
   rows.push([PC.t('p.accApproval'), accApprove ? PC.esc(accApprove.by || '') + ' — ' + PC.fmtDateTime(accApprove.at) : '—']);
   rows.push([PC.t('p.finApproval'), finApprove ? PC.esc(finApprove.by || '') + ' — ' + PC.fmtDateTime(finApprove.at) : '—']);
-  var html = '<div class="pv"><div class="pv-head"><div><h1>' + PC.esc(hotelName(s)) + '</h1>' +
-    '<div class="sub">' + PC.esc(PC.t('p.voucher.' + (PC.TYPE[r.type] ? r.type : 'petty'))) + '</div></div>' +
+  var html = '<div class="pv"><div class="pv-head"><div class="pv-brand"><img class="pv-logo" src="' + LOGO_LIGHT_URI + '" alt=""><div><h1>' + PC.esc(hotelName(s)) + '</h1>' +
+    '<div class="sub">' + PC.esc(PC.t('p.voucher.' + (PC.TYPE[r.type] ? r.type : 'petty'))) + '</div></div></div>' +
     '<div class="no">' + PC.esc(PC.t('p.number')) + ': <span class="num">' + PC.esc(r.number) + '</span><br>' + PC.esc(PC.t('p.date')) + ': ' + PC.fmtDateTime(r.createdAt) + '</div></div>' +
     '<table><tbody>' + rows.map(function (x) { return '<tr><th>' + PC.esc(x[0]) + '</th><td>' + x[1] + '</td></tr>'; }).join('') + '</tbody></table>' +
     '<div class="words"><b>' + PC.esc(PC.t('p.reason')) + ':</b> ' + PC.esc(r.reason) + '</div>' +
@@ -1645,7 +1657,7 @@ function printReport(s) {
   var rows = list.map(function (r) {
     return '<tr><td>' + PC.esc(r.number) + '</td><td>' + PC.esc(PC.typeLabel(r.type)) + '</td><td>' + PC.esc(r.customerName) + '</td><td>' + PC.money(r.amount) + '</td><td>' + PC.esc(PC.statusLabel(r.status)) + '</td><td>' + PC.fmtDate(r.createdAt) + '</td></tr>';
   }).join('');
-  printHTML('<div class="pv"><div class="pv-head"><div><h1>' + PC.esc(hotelName(s)) + '</h1><div class="sub">' + PC.esc(PC.t('p.report.title')) + '</div></div>' +
+  printHTML('<div class="pv"><div class="pv-head"><div class="pv-brand"><img class="pv-logo" src="' + LOGO_LIGHT_URI + '" alt=""><div><h1>' + PC.esc(hotelName(s)) + '</h1><div class="sub">' + PC.esc(PC.t('p.report.title')) + '</div></div></div>' +
     '<div class="no">' + PC.esc(PC.t('p.period')) + ': <span dir="ltr">' + PC.esc(label) + '</span><br>' + PC.esc(PC.t('p.printedAt')) + ': ' + PC.fmtDateTime(new Date().toISOString()) + '</div></div>' +
     '<table><tbody>' +
       '<tr><th>' + PC.esc(PC.t('p.requests')) + '</th><td>' + list.length + '</td></tr>' +
