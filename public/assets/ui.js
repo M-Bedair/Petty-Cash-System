@@ -191,6 +191,7 @@ PC.render = function (state, actions) {
   view.innerHTML = shell(state);
   initLogos();
   bindPage(state);
+  gsAfterRender(state);
 };
 
 function fatalView(s) {
@@ -265,6 +266,208 @@ function blockedView(kind) {
 }
 
 /* ======================= app shell ======================= */
+(function () {
+  var m = {
+    'gs.ph': ['ابحث في كل النظام: طلب، رقم، حساب، مبلغ، صفحة…', 'Search everything: requests, numbers, accounts, amounts, pages…'],
+    'gs.pages': ['الصفحات', 'Pages'],
+    'gs.page': ['صفحة', 'Page'],
+    'gs.inRequests': ['في الطلبات', 'In requests'],
+    'gs.requests': ['الطلبات', 'Requests'],
+    'gs.users': ['المستخدمون', 'Users'],
+    'gs.none': ['مفيش نتائج', 'No results'],
+    'gs.showAll': ['عرض كل النتائج ({n}) في الطلبات', 'Show all {n} results in Requests']
+  };
+  for (var k in m) { PC.I18N.ar[k] = m[k][0]; PC.I18N.en[k] = m[k][1]; }
+})();
+/* ======================= global search ======================= */
+var gs = { q: '', focus: false, idx: 0, items: [] };
+(function () {
+  var css = '.gs{position:relative;flex:1 1 240px;max-width:440px;min-width:200px;margin-inline:auto}' +
+    '.gs-box{position:relative}.gs-box svg{position:absolute;inset-inline-start:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--muted);pointer-events:none}' +
+    '.gs-inp{width:100%;height:44px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:0 14px;padding-inline-start:40px;font:inherit;font-size:15px;font-weight:600;outline:none}' +
+    '.gs-inp:focus{border-color:var(--brand-2);background:var(--card);box-shadow:0 0 0 3px rgba(27,108,168,.16)}' +
+    '.gs-inp::placeholder{color:var(--muted);font-weight:500}' +
+    '.gs-res{display:none;position:absolute;top:calc(100% + 8px);inset-inline:0;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);max-height:min(70vh,520px);overflow:auto;z-index:60;padding:6px}' +
+    '.gs-res.on{display:block}' +
+    '.gs-h{font-size:12px;font-weight:800;color:var(--muted);padding:8px 10px 4px}' +
+    '.gs-it{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;color:var(--ink);font:inherit;font-size:14.5px;font-weight:600;padding:9px 10px;border-radius:10px;cursor:pointer}' +
+    '.gs-it:hover,.gs-it.sel{background:var(--brand-soft)}' +
+    '.gs-it .gs-t{flex:1;min-width:0}.gs-it .gs-t b{display:block;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.gs-it .gs-t span{display:block;font-size:12.5px;color:var(--muted);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.gs-it .gs-a{font-weight:800;white-space:nowrap}' +
+    '.gs-pg{width:30px;height:30px;border-radius:9px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:none}.gs-pg svg{width:16px;height:16px}' +
+    '.gs-none{padding:16px 12px;color:var(--muted);font-weight:600;text-align:center}' +
+    '@media (max-width:640px){.gs{order:5;flex:1 1 100%;max-width:none}}';
+  var el = document.createElement('style'); el.textContent = css; document.head.appendChild(el);
+})();
+function gsNorm(x) {
+  return String(x == null ? '' : x).toLowerCase()
+    .replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x660); })
+    .replace(/[\u06F0-\u06F9]/g, function (c) { return String(c.charCodeAt(0) - 0x6F0); })
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/(\d),(?=\d)/g, '$1');
+}
+function gsAll(tokens, hay) {
+  for (var i = 0; i < tokens.length; i++) if (hay.indexOf(tokens[i]) === -1) return false;
+  return true;
+}
+var GS_ALIAS = {
+  home: 'dashboard home main الرئيسية الرئيسيه لوحه المعلومات احصائيات',
+  requests: 'requests list queue طلبات الطلبات قائمه',
+  new: 'new create add request petty check transfer طلب جديد انشاء اضافه اضافة بيتي كاش شيك تحويل',
+  reports: 'reports report statement export print تقارير تقرير كشف طباعه تصدير',
+  settings: 'settings setup hotel currency اعدادات الاعدادات اسم الفندق العمله',
+  users: 'users accounts permissions roles staff add user مستخدمين المستخدمين حسابات صلاحيات',
+  action: 'action actions waiting for your action todo pending my إجراء اجراء إجرائك عمل اعمال مطلوب انتظار',
+  all: 'all every كل الكل',
+  pending: 'pending waiting review انتظار قيد معلق',
+  approved: 'approved ready disburse معتمد معتمده موافق جاهز صرف',
+  rejected: 'rejected declined refused مرفوض مرفوضه رفض',
+  disbursed: 'disbursed paid done صرف مصروف مصروفه تم',
+  cancelled: 'cancelled canceled الغاء ملغي ملغيه',
+  returned: 'returned return back مرتجع معاد اعاده تعديل',
+  accounts_pending: 'action actions waiting for your action إجراء اجراء إجرائك عمل مطلوب to review accounts review pending حسابات مراجعه',
+  finance_pending: 'action actions waiting for your action إجراء اجراء إجرائك عمل مطلوب to approve finance approve pending مالي اعتماد'
+};
+function gsPages(s, role) {
+  var out = [];
+  tabList(s, role).forEach(function (x) {
+    out.push({ kind: 'page', label: x.label, sub: PC.t('gs.page'), page: x.p, kw: GS_ALIAS[x.p] || '', ic: x.p === 'users' ? 'users' : (x.p === 'new' ? 'plus' : (x.p === 'reports' ? 'doc' : 'search')) });
+  });
+  if (role !== 'admin' || true) {
+    var all = s.requests || [];
+    chipsFor(role, all).forEach(function (c) {
+      out.push({ kind: 'page', label: c.label, sub: PC.t('gs.inRequests') + (c.n ? ' (' + c.n + ')' : ''), page: 'requests', filter: c.f, kw: (GS_ALIAS[c.f] || '') + ' ' + (GS_ALIAS.requests), ic: 'search' });
+    });
+  }
+  return out;
+}
+function gsReqHay(r) {
+  var parts = [];
+  Object.keys(r).forEach(function (k) {
+    if (k === 'history' || k === 'id' || k === 'createdByUid' || k === 'uid') return;
+    var v = r[k];
+    if (v == null || typeof v === 'object') return;
+    parts.push(v);
+  });
+  parts.push(PC.typeLabel(r.type), PC.statusLabel(r.status), PC.money(r.amount), PC.num(r.amount), PC.fmtDate(r.createdAt));
+  (r.history || []).forEach(function (h) { parts.push(h.note || '', h.byName || h.by || '', h.name || ''); });
+  return gsNorm(parts.join(' | '));
+}
+function gsCompute(s) {
+  var role = roleOf(s);
+  var tokens = gsNorm(gs.q).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return null;
+  var pages = gsPages(s, role).filter(function (p) { return gsAll(tokens, gsNorm(p.label + ' ' + p.kw)); });
+  var reqs = (s.requests || []).slice().sort(byNewest).filter(function (r) { return gsAll(tokens, gsReqHay(r)); });
+  var users = [];
+  if (role === 'admin' && s.users) {
+    users = s.users.filter(function (u) { return gsAll(tokens, gsNorm([u.name, u.email, PC.roleLabel(u.role)].join(' '))); });
+  }
+  return { pages: pages, reqs: reqs, users: users };
+}
+function gsHTML(s) {
+  var r = gsCompute(s);
+  gs.items = [];
+  if (!r) return '';
+  var h = '';
+  function add(it) { it.i = gs.items.length; gs.items.push(it); return it.i; }
+  if (r.pages.length) {
+    h += '<div class="gs-h">' + PC.esc(PC.t('gs.pages')) + '</div>';
+    r.pages.slice(0, 6).forEach(function (p) {
+      var i = add(p);
+      h += '<button type="button" class="gs-it" data-gs="' + i + '"><span class="gs-pg">' + icon(p.ic) + '</span><span class="gs-t"><b>' + PC.esc(p.label) + '</b><span>' + PC.esc(p.sub) + '</span></span></button>';
+    });
+  }
+  if (r.reqs.length) {
+    h += '<div class="gs-h">' + PC.esc(PC.t('gs.requests')) + ' (' + r.reqs.length + ')</div>';
+    r.reqs.slice(0, 6).forEach(function (q) {
+      var i = add({ kind: 'req', id: q.id });
+      var stt = PC.STATUS[q.status] || PC.STATUS.pending_accounts;
+      h += '<button type="button" class="gs-it" data-gs="' + i + '"><span class="gs-t"><b>' + PC.esc(q.number) + ' · ' + PC.esc(q.customerName) + '</b><span>' +
+        PC.esc(PC.typeLabel(q.type) + ' · ' + PC.statusLabel(q.status) + ' · ' + PC.fmtDate(q.createdAt)) + '</span></span><span class="gs-a num">' + PC.money(q.amount) + '</span></button>';
+    });
+    if (r.reqs.length > 6) {
+      var j = add({ kind: 'all' });
+      h += '<button type="button" class="gs-it" data-gs="' + j + '"><span class="gs-pg">' + icon('search') + '</span><span class="gs-t"><b>' + PC.esc(PC.t('gs.showAll', { n: r.reqs.length })) + '</b></span></button>';
+    }
+  }
+  if (r.users.length) {
+    h += '<div class="gs-h">' + PC.esc(PC.t('gs.users')) + '</div>';
+    r.users.slice(0, 5).forEach(function (u) {
+      var i = add({ kind: 'page', page: 'users' });
+      h += '<button type="button" class="gs-it" data-gs="' + i + '"><span class="gs-pg">' + icon('users') + '</span><span class="gs-t"><b>' + PC.esc(u.name) + '</b><span>' + PC.esc(u.email + ' · ' + PC.roleLabel(u.role)) + '</span></span></button>';
+    });
+  }
+  if (!gs.items.length) h = '<div class="gs-none">' + PC.esc(PC.t('gs.none')) + '</div>';
+  return h;
+}
+function gsRefresh() {
+  var box = PC.el('gsRes'), s = cur.state;
+  if (!box || !s) return;
+  var h = gs.focus ? gsHTML(s) : '';
+  box.innerHTML = h;
+  box.classList.toggle('on', !!h);
+  gs.idx = 0;
+  gsMark();
+}
+function gsMark() {
+  var nodes = document.querySelectorAll('#gsRes .gs-it');
+  for (var i = 0; i < nodes.length; i++) nodes[i].classList.toggle('sel', i === gs.idx);
+  if (nodes[gs.idx] && nodes[gs.idx].scrollIntoView) nodes[gs.idx].scrollIntoView({ block: 'nearest' });
+}
+function gsClose(clear) {
+  gs.focus = false;
+  if (clear) { gs.q = ''; var i = PC.el('gsInp'); if (i) i.value = ''; }
+  gsRefresh();
+}
+function gsGo(idx) {
+  var it = gs.items[idx], s = cur.state, a = cur.actions;
+  if (!it) return;
+  gsClose(true);
+  var inp = PC.el('gsInp'); if (inp) inp.blur();
+  if (it.kind === 'req') { openDetail(s, it.id); return; }
+  if (it.kind === 'all') { s.ui.page = 'requests'; s.ui.filter = 'all'; s.ui.q = gs.lastQ || ''; }
+  else {
+    s.ui.page = it.page; s.ui.editId = null;
+    if (it.filter) s.ui.filter = it.filter;
+    if (it.page === 'requests') s.ui.q = '';
+  }
+  PC.render(s, a);
+  if (s.ui.page === 'users') a.loadUsers();
+  window.scrollTo(0, 0);
+}
+function gsBox(s) {
+  return '<div class="gs"><div class="gs-box">' + icon('search') +
+    '<input class="gs-inp" id="gsInp" type="search" autocomplete="off" enterkeyhint="search" placeholder="' + PC.esc(PC.t('gs.ph')) + '" value="' + PC.esc(gs.q) + '">' +
+    '</div><div class="gs-res" id="gsRes"></div></div>';
+}
+function gsAfterRender(s) {
+  var inp = PC.el('gsInp');
+  if (!inp) return;
+  if (gs.focus) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} gsRefresh(); }
+}
+document.addEventListener('input', function (e) {
+  if (e.target && e.target.id === 'gsInp') { gs.q = e.target.value; gs.lastQ = e.target.value.trim(); gs.focus = true; gsRefresh(); }
+});
+document.addEventListener('focusin', function (e) {
+  if (e.target && e.target.id === 'gsInp') { gs.focus = true; gsRefresh(); }
+});
+document.addEventListener('mousedown', function (e) {
+  var it = e.target.closest ? e.target.closest('[data-gs]') : null;
+  if (it) { e.preventDefault(); gsGo(parseInt(it.getAttribute('data-gs'), 10)); return; }
+  if (gs.focus && !(e.target.closest && e.target.closest('.gs'))) gsClose(false);
+});
+document.addEventListener('keydown', function (e) {
+  if (!e.target || e.target.id !== 'gsInp') return;
+  var n = gs.items.length;
+  if (e.key === 'ArrowDown') { e.preventDefault(); if (n) { gs.idx = (gs.idx + 1) % n; gsMark(); } }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); if (n) { gs.idx = (gs.idx - 1 + n) % n; gsMark(); } }
+  else if (e.key === 'Enter') { e.preventDefault(); if (n) gsGo(gs.idx); }
+  else if (e.key === 'Escape') { gsClose(true); e.target.blur(); }
+});
+
 function demoBar() {
   return '<div class="demo-bar">' + PC.esc(PC.t('demo.bar')) + '</div>';
 }
@@ -291,6 +494,7 @@ function topbar(s, role) {
   return '<header class="topbar"><div class="topbar-in">' +
     '<div class="brand">' + logoHTML() + '<div>' +
       '<h1>' + PC.esc(hotelName(s)) + '</h1><p>' + PC.esc(PC.t('app.subtitle')) + '</p></div></div>' +
+    gsBox(s) +
     '<div class="head-right">' + ctrls + who + '</div></div></header>';
 }
 function pendingCount(s, role) {
@@ -299,7 +503,7 @@ function pendingCount(s, role) {
   if (role === 'admin') return 0;
   return s.requests.filter(function (r) { return r.status === 'returned' || r.status === 'approved'; }).length;
 }
-function tabs(s, role) {
+function tabList(s, role) {
   var t;
   if (role === 'employee') {
     t = [
@@ -334,6 +538,10 @@ function tabs(s, role) {
     ];
   }
   if (role !== 'admin') t = t.filter(function (x) { return x.p !== 'settings'; });
+  return t;
+}
+function tabs(s, role) {
+  var t = tabList(s, role);
   return '<nav class="tabs"><div class="tabs-in">' + t.map(function (x) {
     var cnt = (x.cnt == null) ? '' : '<span class="cnt ' + (x.cnt ? '' : 'zero') + '">' + x.cnt + '</span>';
     return '<button type="button" class="tab ' + (s.ui.page === x.p ? 'on' : '') + '" data-act="page" data-page="' + x.p + '">' + PC.esc(x.label) + cnt + '</button>';
