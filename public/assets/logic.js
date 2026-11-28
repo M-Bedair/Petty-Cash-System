@@ -22,7 +22,7 @@ PC.DEFAULT_SETTINGS = { hotel: 'فندق ريتاك', currency: 'ج.م', currenc
 
 /* ======================= strings ======================= */
 PC.STR = {
-  'app.subtitle': ['نظام البيتي كاش والشيكات', 'Petty cash & checks'],
+  'app.subtitle': ['نظام اعتماد المدفوعات  ', 'payments-approval'],
   'app.loading': ['لحظة واحدة…', 'One moment…'],
 
   'role.employee': ['موظف', 'Payable'],
@@ -339,8 +339,8 @@ PC.STR = {
   'p.signGM': ['المدير العام', 'General Manager'],
   'p.signFinance': ['مدير الإدارة المالية', 'Director of Finance'],
   'p.signPayee': ['المستلم', 'Received'],
-  'p.printedFrom': ['طُبع من نظام البيتي كاش والشيكات', 'Printed from the petty cash & checks system'],
-  'p.report.title': ['تقرير البيتي كاش والشيكات', 'Petty cash & checks report'],
+  'p.printedFrom': ['طُبع من نظام البيتي كاش والشيكات', 'Printed from the payments-approval system'],
+  'p.report.title': ['تقرير البيتي كاش والشيكات', 'payments-approval report'],
   'p.period': ['الفترة', 'Period'],
   'p.printedAt': ['تاريخ الطباعة', 'Printed on'],
   'p.requests': ['عدد الطلبات', 'Requests'],
