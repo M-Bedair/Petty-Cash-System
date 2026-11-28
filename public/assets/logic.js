@@ -96,6 +96,24 @@ PC.STR = {
   'tab.users': ['المستخدمون', 'Users'],
   'tab.reports': ['التقارير', 'Reports'],
   'tab.settings': ['الإعدادات', 'Settings'],
+  'tab.home': ['لوحة المعلومات', 'Dashboard'],
+
+  'home.sub': ['ملخص سريع للطلبات والمبالغ وما ينتظر إجراءك.', 'A quick summary of requests, amounts, and what is waiting on you.'],
+  'home.kpi.total': ['إجمالي الطلبات', 'Total requests'],
+  'home.kpi.count.sub': ['كل الفترات', 'All periods'],
+  'home.kpi.need': ['بانتظار إجرائك', 'Waiting on you'],
+  'home.kpi.need.sub': ['في قائمتك الآن', 'In your queue now'],
+  'home.kpi.ready': ['معتمد وجاهز للصرف', 'Approved and ready'],
+  'home.kpi.amount': ['إجمالي المبالغ', 'Total amount'],
+  'home.queue': ['بانتظار إجرائك', 'Waiting on you'],
+  'home.recent': ['آخر الطلبات', 'Recent requests'],
+  'home.empty': ['ابدأ بأول طلب بيتي كاش أو شيك، وسيظهر هنا ملخص الطلبات والمبالغ.', 'Start your first petty cash or check request; a summary of requests and amounts will appear here.'],
+  'home.none.queue': ['لا يوجد ما ينتظر إجراءك الآن.', 'Nothing is waiting on you right now.'],
+  'home.viewAll': ['عرض كل الطلبات', 'View all requests'],
+
+  'err.loadTitle': ['تعذر تحميل البيانات من Firebase', 'Could not load data from Firebase'],
+  'err.loadHint': ['قد يكون السبب في قواعد الأمان أو صلاحية حسابك. افتح Console في المتصفح لمعرفة رمز الخطأ، ثم أعد تحميل الصفحة.', 'Your security rules or your account permissions may be the cause. Open the browser Console for the error code, then reload the page.'],
+  'err.createDenied': ['لم يتم حفظ الطلب: حسابك غير مسموح له بإنشاء طلبات. تواصل مع مدير النظام لتحديد دورك.', 'The request was not saved: your account is not allowed to create requests. Ask the system admin to set your role.'],
 
   'req.title.employee': ['طلباتي', 'My requests'],
   'req.sub.employee': ['تابع طلبات البيتي كاش والشيكات واعرف موقف كل طلب.', 'Track your petty cash and check requests and see where each one stands.'],
@@ -398,19 +416,44 @@ PC.countLabel = function (n) {
 };
 PC.monthKey = function (d) { return d.getFullYear() + '-' + PC.p2(d.getMonth() + 1); };
 PC.todayISO = function () { var d = new Date(); return d.getFullYear() + '-' + PC.p2(d.getMonth() + 1) + '-' + PC.p2(d.getDate()); };
+PC.isoDay = function (v) { var d = PC.toDate(v); if (!d) return PC.todayISO(); return d.getFullYear() + '-' + PC.p2(d.getMonth() + 1) + '-' + PC.p2(d.getDate()); };
 PC.locale = function () { return PC.lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'; };
-PC.fmtDate = function (iso) {
-  try { return new Date(iso).toLocaleDateString(PC.locale(), { day: 'numeric', month: 'long', year: 'numeric' }); }
-  catch (e) { return ''; }
+/* يقبل ISO string أو Firestore Timestamp أو Date ويرجع Date أو null */
+PC.toDate = function (v) {
+  if (!v) return null;
+  if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
+  if (typeof v === 'object') {
+    if (typeof v.toDate === 'function') { try { return v.toDate(); } catch (e) {} }
+    if (typeof v.seconds === 'number') return new Date(v.seconds * 1000);
+    if (typeof v._seconds === 'number') return new Date(v._seconds * 1000);
+  }
+  var d = new Date(v);
+  return isNaN(d.getTime()) ? null : d;
 };
-PC.fmtDateTime = function (iso) {
-  try { return new Date(iso).toLocaleString(PC.locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
-  catch (e) { return ''; }
+PC.time = function (v) { var d = PC.toDate(v); return d ? d.getTime() : 0; };
+/* التاريخ كامل: يوم/شهر/سنة */
+PC.fmtDate = function (v) {
+  var d = PC.toDate(v);
+  if (!d) return '—';
+  return PC.p2(d.getDate()) + '/' + PC.p2(d.getMonth() + 1) + '/' + d.getFullYear();
+};
+PC.fmtDateTime = function (v) {
+  var d = PC.toDate(v);
+  if (!d) return '—';
+  return PC.fmtDate(d) + ' · ' + PC.p2(d.getHours()) + ':' + PC.p2(d.getMinutes());
 };
 PC.fmtMonth = function (key) {
   try { return new Date(key + '-01T12:00:00').toLocaleDateString(PC.locale(), { month: 'long', year: 'numeric' }); }
   catch (e) { return key; }
 };
+/* أول وآخر يوم في الشهر */
+PC.fmtRange = function (key) {
+  var p = String(key || '').split('-');
+  var y = Number(p[0]), m = Number(p[1]);
+  if (!y || !m) return '';
+  return PC.fmtDate(new Date(y, m - 1, 1)) + ' — ' + PC.fmtDate(new Date(y, m, 0));
+};
+PC.monthKeyOf = function (v) { var d = PC.toDate(v); return d ? PC.monthKey(d) : ''; };
 PC.digitsToLatin = function (s) {
   return String(s).replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
                   .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
