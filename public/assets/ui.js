@@ -30,6 +30,15 @@ var ICON = {
   key:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4.2"/><path d="m11 11 8 8M16.5 16.5 19 14M14 14l2-2"/></svg>'
 };
 
+/* نصوص إضافية خاصة بالواجهة (اسم الفندق الإنجليزي) */
+(function () {
+  var more = {
+    'set.hotelEn': ['اسم الفندق بالإنجليزي', 'Hotel name in English'],
+    'set.hotelEn.hint': ['بيظهر في الواجهة الإنجليزية والتقارير الإنجليزية. لو سايبه فاضي، الاسم العربي هو اللي يظهر.', 'Shown in the English UI and English reports. If left empty, the Arabic name is used.']
+  };
+  for (var k in more) { PC.I18N.ar[k] = more[k][0]; PC.I18N.en[k] = more[k][1]; }
+})();
+
 var cur = { state: null, actions: null };
 
 function icon(n) { return ICON[n] || ''; }
@@ -37,6 +46,30 @@ function st() { return cur.state; }
 function roleOf(s) { return (s.session && s.session.role) || 'employee'; }
 function moneyTxt(n) { return PC.moneyTxt(n, st().settings); }
 function moneyOf(n, s) { return PC.moneyTxt(n, s.settings); }
+/* اسم الفندق: عربي أو إنجليزي حسب اللغة، ولو الإنجليزي فاضي بيرجع للعربي */
+function hotelName(s) {
+  var cfg = (s && s.settings) || {};
+  if (PC.lang === 'en' && cfg.hotelEn) return cfg.hotelEn;
+  return cfg.hotel || PC.t('app.subtitle');
+}
+/* الشعار: assets/logo.png لو موجود، وإلا الأيقونة الافتراضية */
+function logoHTML() {
+  return '<span class="logo"><img src="assets/logo.png" alt="" class="logo-img">' +
+    '<span class="logo-fb">' + icon('shield') + '</span></span>';
+}
+function initLogos() {
+  var imgs = document.querySelectorAll('.logo img.logo-img');
+  for (var i = 0; i < imgs.length; i++) {
+    (function (img) {
+      var box = img.parentNode;
+      function ok() { box.classList.add('has-img'); }
+      function bad() { if (img.parentNode) img.parentNode.removeChild(img); box.classList.remove('has-img'); }
+      img.addEventListener('load', ok);
+      img.addEventListener('error', bad);
+      if (img.complete) { if (img.naturalWidth > 0) ok(); else bad(); }
+    })(imgs[i]);
+  }
+}
 
 /* ======================= root render ======================= */
 PC.render = function (state, actions) {
@@ -49,11 +82,12 @@ PC.render = function (state, actions) {
     return;
   }
   if (boot) boot.style.display = 'none';
-  if (state.fatal) { view.innerHTML = fatalView(state); return; }
-  if (state.mode === 'firebase' && !state.session) { view.innerHTML = loginView(state); bindLogin(); return; }
-  if (state.session && state.session.active === false) { view.innerHTML = blockedView('disabled'); return; }
-  if (state.session && !state.session.role) { view.innerHTML = blockedView('noaccess'); return; }
+  if (state.fatal) { view.innerHTML = fatalView(state); initLogos(); return; }
+  if (state.mode === 'firebase' && !state.session) { view.innerHTML = loginView(state); initLogos(); bindLogin(); return; }
+  if (state.session && state.session.active === false) { view.innerHTML = blockedView('disabled'); initLogos(); return; }
+  if (state.session && !state.session.role) { view.innerHTML = blockedView('noaccess'); initLogos(); return; }
   view.innerHTML = shell(state);
+  initLogos();
   bindPage(state);
 };
 
@@ -74,9 +108,9 @@ function authCtrls() {
 }
 
 function loginView(s) {
-  var hotel = (s.settings && s.settings.hotel) || PC.t('app.subtitle');
+  var hotel = hotelName(s);
   return '<div class="auth-wrap"><div class="auth-card">' + authCtrls() +
-    '<div class="auth-brand"><div class="logo">' + icon('shield') + '</div><div>' +
+    '<div class="auth-brand">' + logoHTML() + '<div>' +
       '<h2 style="margin:0;font-size:17px">' + PC.esc(hotel) + '</h2>' +
       '<p style="margin:0;font-size:12.5px;color:var(--muted);font-weight:700">' + PC.esc(PC.t('app.subtitle')) + '</p>' +
     '</div></div>' +
@@ -155,8 +189,8 @@ function topbar(s, role) {
       '<button class="link-btn" data-act="signout">' + PC.esc(PC.t('common.signout')) + '</button></div>';
   }
   return '<header class="topbar"><div class="topbar-in">' +
-    '<div class="brand"><div class="logo">' + icon('shield') + '</div><div>' +
-      '<h1>' + PC.esc(s.settings.hotel || PC.t('app.subtitle')) + '</h1><p>' + PC.esc(PC.t('app.subtitle')) + '</p></div></div>' +
+    '<div class="brand">' + logoHTML() + '<div>' +
+      '<h1>' + PC.esc(hotelName(s)) + '</h1><p>' + PC.esc(PC.t('app.subtitle')) + '</p></div></div>' +
     '<div class="head-right">' + ctrls + who + '</div></div></header>';
 }
 function pendingCount(s, role) {
@@ -201,7 +235,7 @@ function tabs(s, role) {
 }
 function shell(s) {
   var role = roleOf(s);
-  var foot = s.mode === 'demo' ? PC.t('foot.demo') : PC.t('foot.firebase') + ' · ' + PC.esc(s.settings.hotel || '');
+  var foot = s.mode === 'demo' ? PC.t('foot.demo') : PC.t('foot.firebase') + ' · ' + PC.esc(hotelName(s));
   return (s.mode === 'demo' ? demoBar() : '') +
     '<div class="app">' + topbar(s, role) + tabs(s, role) +
     '<main>' + pageHTML(s, role) + '</main>' +
@@ -561,6 +595,9 @@ function pageSettings(s) {
         '<div class="form-grid">' +
           '<div class="field full"><label for="s-hotel">' + PC.esc(PC.t('set.hotel')) + '</label>' +
             '<input class="inp" id="s-hotel" value="' + PC.esc(cfg.hotel) + '"' + (canEdit ? '' : ' disabled') + '></div>' +
+          '<div class="field full"><label for="s-hotel-en">' + PC.esc(PC.t('set.hotelEn')) + '</label>' +
+            '<input class="inp" id="s-hotel-en" dir="ltr" value="' + PC.esc(cfg.hotelEn || '') + '" placeholder="Ritaj Hotel"' + (canEdit ? '' : ' disabled') + '>' +
+            '<div class="hint">' + PC.esc(PC.t('set.hotelEn.hint')) + '</div></div>' +
           '<div class="field"><label for="s-currency">' + PC.esc(PC.t('set.currencyAr')) + '</label>' +
             '<input class="inp" id="s-currency" value="' + PC.esc(cfg.currency) + '"' + (canEdit ? '' : ' disabled') + '>' +
             '<div class="hint">' + PC.esc(PC.t('set.currency.hint')) + '</div></div>' +
@@ -793,7 +830,7 @@ function printVoucher(s, id) {
   if (r.type === 'check' && r.checkDate) rows.push([PC.t('p.checkDate'), PC.fmtDate(r.checkDate)]);
   rows.push([PC.t('p.accApproval'), accApprove ? PC.esc(accApprove.by || '') + ' — ' + PC.fmtDate(accApprove.at) : '—']);
   rows.push([PC.t('p.finApproval'), finApprove ? PC.esc(finApprove.by || '') + ' — ' + PC.fmtDate(finApprove.at) : '—']);
-  var html = '<div class="pv"><div class="pv-head"><div><h1>' + PC.esc(s.settings.hotel) + '</h1>' +
+  var html = '<div class="pv"><div class="pv-head"><div><h1>' + PC.esc(hotelName(s)) + '</h1>' +
     '<div class="sub">' + PC.esc(r.type === 'check' ? PC.t('p.voucher.check') : PC.t('p.voucher.petty')) + '</div></div>' +
     '<div class="no">' + PC.esc(PC.t('p.number')) + ': <span class="num">' + PC.esc(r.number) + '</span><br>' + PC.esc(PC.t('p.date')) + ': ' + PC.fmtDate(r.createdAt) + '</div></div>' +
     '<table><tbody>' + rows.map(function (x) { return '<tr><th>' + PC.esc(x[0]) + '</th><td>' + x[1] + '</td></tr>'; }).join('') + '</tbody></table>' +
@@ -813,7 +850,7 @@ function printReport(s) {
   var rows = list.map(function (r) {
     return '<tr><td>' + PC.esc(r.number) + '</td><td>' + PC.esc(PC.typeLabel(r.type)) + '</td><td>' + PC.esc(r.customerName) + '</td><td>' + PC.money(r.amount) + '</td><td>' + PC.esc(PC.statusLabel(r.status)) + '</td><td>' + PC.fmtDate(r.createdAt) + '</td></tr>';
   }).join('');
-  printHTML('<div class="pv"><div class="pv-head"><div><h1>' + PC.esc(s.settings.hotel) + '</h1><div class="sub">' + PC.esc(PC.t('p.report.title')) + '</div></div>' +
+  printHTML('<div class="pv"><div class="pv-head"><div><h1>' + PC.esc(hotelName(s)) + '</h1><div class="sub">' + PC.esc(PC.t('p.report.title')) + '</div></div>' +
     '<div class="no">' + PC.esc(PC.t('p.period')) + ': ' + PC.esc(label) + '<br>' + PC.esc(PC.t('p.printedAt')) + ': ' + PC.fmtDate(new Date().toISOString()) + '</div></div>' +
     '<table><tbody>' +
       '<tr><th>' + PC.esc(PC.t('p.requests')) + '</th><td>' + list.length + '</td></tr>' +
@@ -974,9 +1011,10 @@ document.addEventListener('submit', function (e) {
   if (e.target.id === 'settingsForm') {
     e.preventDefault();
     var hotel = (PC.el('s-hotel').value || '').trim() || PC.t('app.subtitle');
+    var hotelEn = (PC.el('s-hotel-en').value || '').trim();
     var currency = (PC.el('s-currency').value || '').trim() || 'ج.م';
     var currencyEn = (PC.el('s-currency-en').value || '').trim() || 'EGP';
-    Promise.resolve(a.saveSettings({ hotel: hotel, currency: currency, currencyEn: currencyEn }))
+    Promise.resolve(a.saveSettings({ hotel: hotel, hotelEn: hotelEn, currency: currency, currencyEn: currencyEn }))
       .then(function () { toast(PC.t('set.saved'), 'ok'); })
       .catch(function (err) { toast((err && err.message) ? err.message : PC.t('t.settingsErr'), 'err'); });
     return;
