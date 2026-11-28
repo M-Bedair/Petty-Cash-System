@@ -311,6 +311,8 @@ table.tbl tfoot td{border-top:2px solid var(--line); border-bottom:0; font-weigh
   .topbar-in{padding:10px 14px; gap:10px}
   .brand h1{font-size:15px}
   .logo{width:38px;height:38px;border-radius:11px}
+  .logo.has-img{--lg-h:34px}
+  .auth-brand .logo.has-img{--lg-h:48px}
   .roles{width:100%; margin-inline-start:0}
   .roles-label{display:none}
   .seg{width:100%}
@@ -517,9 +519,20 @@ html[dir="ltr"] .timeline li .tl-dot{inset-inline-start:3px}
 .logo .logo-fb{display:grid; place-items:center; width:100%; height:100%}
 .logo .logo-fb svg{width:24px; height:24px}
 .logo img.logo-img{display:none}
-.logo.has-img{background:transparent; box-shadow:none}
-.logo.has-img img.logo-img{display:block; width:100%; height:100%; object-fit:contain; border-radius:inherit}
+.logo.has-img{
+  --lg-h:42px;
+  width:auto; height:auto; padding:0; border-radius:0;
+  background:transparent; box-shadow:none;
+}
+.logo.has-img img.logo-img{display:block; height:var(--lg-h); width:auto; max-width:none; object-fit:contain}
+.logo.has-img img.logo-dk{display:none}
 .logo.has-img .logo-fb{display:none}
+.auth-brand .logo.has-img{--lg-h:58px}
+/* الوضع الليلي: نسخة الشعار بألوان فاتحة، ولو مش موجودة يفضل الشعار العادي */
+[data-theme="dark"] .logo.has-img img.logo-lt{display:none}
+[data-theme="dark"] .logo.has-img img.logo-dk{display:block}
+[data-theme="dark"] .logo.has-img.no-dk img.logo-lt{display:block}
+[data-theme="dark"] .logo.has-img.no-dk img.logo-dk{display:none}
 
 /* ============ شاشات عريضة ============ */
 @media (min-width:1500px){
