@@ -644,7 +644,7 @@ function pageHome(s, role) {
   var todayList = all.filter(function (r) { return r.status !== 'cancelled' && PC.isoDay(r.createdAt) === today; });
   var need = all.filter(queueTest(role));
   var ready = all.filter(function (r) { return r.status === 'approved'; });
-  var total = all.reduce(function (x, r) { return x + (r.status === 'cancelled' ? 0 : PC.num(r.amount)); }, 0);
+  var total = todayList.reduce(function (x, r) { return x + PC.num(r.amount); }, 0);
   var readyTotal = ready.reduce(function (x, r) { return x + PC.num(r.amount); }, 0);
   function kpi(ico, cls, label, val, sub) {
     return '<div class="kpi"><div class="k-top"><span class="k-ico ' + cls + '">' + ico + '</span>' + PC.esc(label) + '</div>' +
