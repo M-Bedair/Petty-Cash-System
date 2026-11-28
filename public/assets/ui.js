@@ -233,6 +233,14 @@ function loginView(s) {
   '</div></div>';
 }
 
+function aliasLookup(email) {
+  try {
+    if (typeof firebase === 'undefined' || !firebase.apps || !firebase.apps.length || !firebase.firestore) return Promise.resolve(email);
+    return firebase.firestore().collection('aliases').doc(String(email).trim().toLowerCase()).get().then(function (d) {
+      return (d.exists && d.data().authEmail) || email;
+    }).catch(function () { return email; });
+  } catch (e) { return Promise.resolve(email); }
+}
 function bindLogin() {
   var form = PC.el('loginForm');
   if (!form) return;
@@ -245,7 +253,8 @@ function bindLogin() {
     errBox.classList.remove('on');
     if (!email || !pass) { errBox.textContent = PC.t('login.needCreds'); errBox.classList.add('on'); return; }
     btn.disabled = true; btn.textContent = PC.t('login.busy');
-    Promise.resolve(cur.actions.signIn(email, pass)).catch(function (err) {
+    errBox.classList.remove('good');
+    aliasLookup(email).then(function (loginEmail) { return cur.actions.signIn(loginEmail, pass); }).catch(function (err) {
       errBox.textContent = (err && err.message) ? err.message : PC.t('login.err');
       errBox.classList.add('on');
       btn.disabled = false;
@@ -276,6 +285,16 @@ function blockedView(kind) {
     'users.edit.hint': ['الإيميل هو اسم الدخول في Firebase ومش ممكن يتغير من هنا. لو محتاج إيميل تاني: أضف مستخدم جديد بالإيميل الجديد وأوقف القديم.', 'The email is the Firebase login and cannot be changed from here. To use a different email: add a new user with the new email and disable the old one.'],
     'users.edit.note': ['الاسم الجديد يظهر في الطلبات الجديدة. الطلبات القديمة تفضل بالاسم اللي اتسجلت بيه.', 'The new name shows on new requests. Existing requests keep the name they were created with.'],
     'users.edit.saved': ['تم تعديل الاسم', 'Name updated'],
+    'users.reset': ['تعيين كلمة مرور جديدة', 'Set new password'],
+    'ar.title': ['تعيين كلمة مرور جديدة', 'Set a new password'],
+    'ar.for': ['المستخدم', 'User'],
+    'ar.pass': ['كلمة المرور الجديدة', 'New password'],
+    'ar.hint': ['اكتب الباسورد الجديد وقوله للمستخدم. بعد ما يدخل يقدر يغيره بنفسه من قايمة اسمه. اسم الدخول (الإيميل) بيفضل زي ما هو.', 'Type the new password and tell it to the user. After signing in they can change it themselves from their name menu. The login email stays the same.'],
+    'ar.save': ['تعيين كلمة المرور', 'Set password'],
+    'ar.busy': ['جاري التعيين…', 'Setting…'],
+    'ar.done': ['تم تعيين كلمة المرور الجديدة', 'New password set'],
+    'ar.fail': ['تعذر تعيين كلمة المرور. تأكد إن قواعد Firestore اتنشرت وجرّب تاني.', 'Could not set the password. Make sure the Firestore rules were published, then try again.'],
+    'login.forgotInfo': ['لو نسيت كلمة المرور كلّم مدير النظام يعيّن لك كلمة جديدة.', 'If you forgot your password, ask the system admin to set a new one for you.'],
     'pw.menu': ['تغيير كلمة المرور', 'Change password'],
     'pw.title': ['تغيير كلمة المرور', 'Change password'],
     'pw.old': ['كلمة المرور الحالية', 'Current password'],
@@ -707,9 +726,8 @@ document.addEventListener('click', function (e) {
 
 /* ======================= header clock ======================= */
 (function () {
-  var css = '.hclock{display:flex;flex-direction:column;align-items:center;line-height:1.2;padding:4px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);min-width:112px}' +
-    '.hclock b{font-size:17px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums}.hclock span{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}' +
-    '@media (max-width:640px){.hclock{flex-direction:row;gap:8px;padding:6px 10px}.hclock b{font-size:15px}}';
+  var css = '.hclock{display:flex;align-items:center;padding:4px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--card)}' +
+    '.hclock b{font-size:13px;font-weight:800;letter-spacing:.4px;font-variant-numeric:tabular-nums}';
   var el = document.createElement('style'); el.textContent = css; document.head.appendChild(el);
 })();
 function clockParts() {
@@ -721,11 +739,11 @@ function clockParts() {
 }
 function clockHTML() {
   var c = clockParts();
-  return '<div class="hclock" id="hClock" dir="ltr"><b id="hClockT">' + PC.esc(c.t) + '</b><span id="hClockD">' + PC.esc(c.d) + '</span></div>';
+  return '<div class="hclock" id="hClock" dir="ltr"><b id="hClockT">' + PC.esc(c.t) + '</b></div>';
 }
 setInterval(function () {
   var t = PC.el('hClockT'); if (!t) return;
-  var c = clockParts(); t.textContent = c.t; PC.el('hClockD').textContent = c.d;
+  var c = clockParts(); t.textContent = c.t;
 }, 1000);
 
 function demoBar() {
@@ -1323,7 +1341,7 @@ function pageUsers(s) {
             (self ? '<span class="muted-note sm">' + PC.esc(PC.t('users.you')) + '</span>' :
               '<button type="button" class="btn btn-xs ' + (u.active === false ? 'btn-ok' : 'btn-ghost') + '" data-act="user-toggle" data-uid="' + PC.esc(u.uid) + '" data-on="' + (u.active === false ? '1' : '0') + '" data-name="' + PC.esc(u.name) + '">' +
                 PC.esc(u.active === false ? PC.t('users.enable') : PC.t('users.disable')) + '</button>' +
-              '<button type="button" class="btn btn-xs btn-ghost" data-act="user-reset" data-email="' + PC.esc(u.email) + '">' + icon('key') + PC.esc(PC.t('users.reset')) + '</button>') +
+              '<button type="button" class="btn btn-xs btn-ghost" data-act="user-reset" data-uid="' + PC.esc(u.uid) + '">' + icon('key') + PC.esc(PC.t('users.reset')) + '</button>') +
           '</div></td></tr>';
       }).join('') +
       '</tbody></table></div>';
@@ -1428,6 +1446,73 @@ function openDisburse(s, id) {
     '</div><div class="hint" style="margin-top:14px">' + PC.esc(PC.t('m.disburse.note')) + '</div></div>' +
     '<div class="modal-foot"><button type="button" class="btn btn-ok" data-act="do-disburse" data-id="' + r.id + '">' + icon('check') + PC.esc(PC.t('m.disburse.btn')) + '</button>' +
     '<div class="spacer"></div><button type="button" class="btn btn-ghost" data-act="close-modal">' + PC.esc(PC.t('common.cancel')) + '</button></div>');
+}
+function openAdminReset(s, uid) {
+  var u = (s.users || []).filter(function (x) { return x.uid === uid; })[0];
+  if (!u) return;
+  openModal(modalHead(PC.esc(PC.t('ar.title')), PC.esc(PC.t('ar.for') + ': ' + u.name)) +
+    '<div class="modal-body"><div class="auth-err" id="ar-err"></div>' +
+    '<div class="field"><label for="ar-pass">' + PC.esc(PC.t('ar.pass')) + '</label><input class="inp" id="ar-pass" type="text" dir="ltr" autocomplete="off">' +
+    '<div class="hint">' + PC.esc(PC.t('ar.hint')) + '</div></div></div>' +
+    '<div class="modal-foot"><button type="button" class="btn btn-primary" id="ar-btn" data-act="ar-save" data-uid="' + PC.esc(uid) + '">' + icon('key') + PC.esc(PC.t('ar.save')) + '</button>' +
+    '<div class="spacer"></div><button type="button" class="btn btn-ghost" data-act="close-modal">' + PC.esc(PC.t('common.cancel')) + '</button></div>');
+  setTimeout(function () { var n = PC.el('ar-pass'); if (n) n.focus(); }, 40);
+}
+/* تعيين كلمة مرور لمستخدم بدون سيرفر: نعمل حساب دخول جديد بنفس الاسم والدور،
+   وننقل طلبات المستخدم له، ونربط إيميله القديم بالحساب الجديد (aliases). */
+function adminResetPassword(uid, pass) {
+  var db = firebase.firestore(), key = window.PC_CONFIG.firebase.apiKey, old, E, A, nu;
+  return db.collection('users').doc(uid).get().then(function (doc) {
+    if (!doc.exists) throw new Error(PC.t('err.notFound'));
+    old = doc.data(); E = String(old.email || '').trim().toLowerCase();
+    if (!E) throw new Error(PC.t('ar.fail'));
+    var p = E.split('@'); A = p[0] + '.r' + Date.now().toString(36) + (p[1] ? '@' + p[1] : '');
+    return fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + encodeURIComponent(key), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: A, password: pass, returnSecureToken: true })
+    }).then(function (r) { return r.json().then(function (d) {
+      if (r.ok && d.localId) return d;
+      var m = (d && d.error && d.error.message) || '';
+      if (m.indexOf('WEAK_PASSWORD') > -1) throw new Error(PC.t('err.weakPassword'));
+      throw new Error(PC.t('ar.fail'));
+    }); });
+  }).then(function (res) {
+    nu = res.localId;
+    var prof = Object.assign({}, old, { email: E, authEmail: A, resetFrom: uid, resetAt: new Date().toISOString() });
+    return db.collection('users').doc(nu).set(prof);
+  }).then(function () {
+    return db.collection('requests').where('createdByUid', '==', uid).get();
+  }).then(function (snap) {
+    var docs = snap.docs, chain = Promise.resolve();
+    for (var i = 0; i < docs.length; i += 400) {
+      (function (part) {
+        chain = chain.then(function () {
+          var b = db.batch();
+          part.forEach(function (d) { b.update(d.ref, { createdByUid: nu }); });
+          return b.commit();
+        });
+      })(docs.slice(i, i + 400));
+    }
+    return chain;
+  }).then(function () {
+    return db.collection('aliases').doc(E).set({ authEmail: A, uid: nu });
+  }).then(function () {
+    return db.collection('users').doc(uid).delete();
+  });
+}
+function saveAdminReset(s, uid) {
+  var box = PC.el('ar-err'), pass = PC.el('ar-pass').value, btn = PC.el('ar-btn');
+  function bad(m) { box.textContent = m; box.classList.add('on'); }
+  box.classList.remove('on');
+  if (pass.length < 6) return bad(PC.t('err.weakPassword'));
+  if (uid === (s.session && s.session.uid)) return bad(PC.t('ar.fail'));
+  if (s.mode === 'demo') { closeModal(); toast(PC.t('ar.done'), 'ok'); return; }
+  btn.disabled = true;
+  adminResetPassword(uid, pass).then(function () {
+    closeModal(); toast(PC.t('ar.done'), 'ok'); cur.actions.loadUsers();
+  }).catch(function (err) {
+    btn.disabled = false; bad((err && err.message) ? err.message : PC.t('ar.fail'));
+  });
 }
 function openChangePw() {
   var f = function (id, k, ac) { return '<div class="field"><label for="' + id + '">' + PC.esc(PC.t(k)) + '</label><input class="inp" id="' + id + '" type="password" dir="ltr" autocomplete="' + ac + '"></div>'; };
@@ -1655,15 +1740,8 @@ document.addEventListener('click', function (e) {
   if (act === 'signout') { a.signOut(); return; }
   if (act === 'reload') { location.reload(); return; }
   if (act === 'forgot') {
-    var em = (PC.el('li-email') && PC.el('li-email').value.trim()) || '';
-    var box = PC.el('li-err');
-    if (!em) { box.textContent = PC.t('login.email'); box.classList.add('on'); PC.el('li-email').focus(); return; }
-    Promise.resolve(a.resetPassword(em)).then(function () {
-      box.textContent = PC.t('login.resetSent'); box.classList.remove('on'); box.classList.add('good');
-    }).catch(function (err) {
-      box.textContent = (err && err.message) ? err.message : PC.t('err.generic');
-      box.classList.add('on');
-    });
+    var fb = PC.el('li-err');
+    fb.textContent = PC.t('login.forgotInfo'); fb.classList.remove('on'); fb.classList.add('good');
     return;
   }
   if (act === 'user-add') { openAddUser(s); return; }
@@ -1682,18 +1760,8 @@ document.addEventListener('click', function (e) {
     });
     return;
   }
-  if (act === 'user-reset') {
-    var mail = t.getAttribute('data-email') || '';
-    t.disabled = true;
-    Promise.resolve(a.resetPassword(mail)).then(function () {
-      t.disabled = false;
-      toast(PC.t('users.resetSent'), 'ok');
-    }).catch(function (err) {
-      t.disabled = false;
-      toast((err && err.message) ? err.message : PC.t('users.err'), 'err');
-    });
-    return;
-  }
+  if (act === 'user-reset') { openAdminReset(s, t.getAttribute('data-uid')); return; }
+  if (act === 'ar-save') { saveAdminReset(s, t.getAttribute('data-uid')); return; }
 });
 
 document.addEventListener('input', function (e) {
