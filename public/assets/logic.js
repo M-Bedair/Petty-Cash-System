@@ -206,9 +206,8 @@ PC.STR = {
   'users.confirmDisable': ['سيتم إيقاف {n} ومنعه من الدخول إلى النظام. هل أنت متأكد؟', 'Disable {n} and block their access?'],
 
   'rep.title': ['التقارير', 'Reports'],
-  'rep.sub': ['أرقام الشهر أمامك: عدد الطلبات، وعدد طلبات البيتي كاش، وعدد الشيكات.', 'A clear monthly picture: how many requests, how much petty cash, how much in checks.'],
-  'rep.month': ['الشهر', 'Month'],
-  'rep.allPeriods': ['كل الفترات', 'All time'],
+  'rep.from': ['من تاريخ', 'From date'],
+  'rep.to': ['إلى تاريخ', 'To date'],
   'rep.period': ['الفترة: ', 'Period: '],
   'rep.print': ['طباعة التقرير', 'Print report'],
   'rep.kpi.count': ['عدد الطلبات', 'Requests'],
@@ -221,7 +220,7 @@ PC.STR = {
   'rep.split': ['بيتي كاش مقابل الشيكات', 'Petty cash vs checks'],
   'rep.details': ['تفاصيل طلبات', 'Requests in'],
   'rep.none': ['لا توجد طلبات في هذه الفترة.', 'No requests in this period.'],
-  'rep.none.hint': ['جرّب شهرًا آخر أو كل الفترات.', 'Try another month or all time.'],
+  'rep.none.hint': ['جرّب فترة أخرى بالتواريخ أعلى الصفحة.', 'Try a different date range above.'],
   'rep.total': ['الإجمالي', 'Total'],
   'rep.pettyCount': ['عدد طلبات البيتي كاش', 'Petty cash requests'],
   'rep.pettyTotal': ['إجمالي البيتي كاش', 'Petty cash total'],
@@ -366,6 +365,7 @@ PC.applyDoc = function () {
   h.setAttribute('lang', PC.lang === 'ar' ? 'ar' : 'en');
   h.setAttribute('dir', PC.dir());
   h.setAttribute('data-theme', PC.theme);
+  try { h.style.colorScheme = PC.theme === 'dark' ? 'dark' : 'light'; } catch (e) {}
   try { document.title = PC.t('app.subtitle'); } catch (e) {}
 };
 PC.currency = function (settings) {
@@ -454,6 +454,25 @@ PC.fmtRange = function (key) {
   return PC.fmtDate(new Date(y, m - 1, 1)) + ' — ' + PC.fmtDate(new Date(y, m, 0));
 };
 PC.monthKeyOf = function (v) { var d = PC.toDate(v); return d ? PC.monthKey(d) : ''; };
+/* ---------- مدى التواريخ (يوم/شهر/سنة) ---------- */
+PC.dayDate = function (iso) {
+  var p = String(iso || '').split('-');
+  if (p.length !== 3) return null;
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  return isNaN(d.getTime()) ? null : d;
+};
+PC.fmtDateISO = function (iso) { var d = PC.dayDate(iso); return d ? PC.fmtDate(d) : '—'; };
+PC.monthStartISO = function (d) { d = d || new Date(); return d.getFullYear() + '-' + PC.p2(d.getMonth() + 1) + '-01'; };
+PC.monthEndISO = function (d) { d = d || new Date(); return PC.isoDay(new Date(d.getFullYear(), d.getMonth() + 1, 0)); };
+/* هل التاريخ داخل المدى؟ (اليومان داخل المدى) */
+PC.inRange = function (v, from, to) {
+  var dt = PC.toDate(v); if (!dt) return false;
+  var d = PC.isoDay(dt);
+  if (from && d < from) return false;
+  if (to && d > to) return false;
+  return true;
+};
+PC.dayRangeLabel = function (from, to) { return PC.fmtDateISO(from) + ' — ' + PC.fmtDateISO(to); };
 PC.digitsToLatin = function (s) {
   return String(s).replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
                   .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
