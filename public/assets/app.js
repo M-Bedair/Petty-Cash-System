@@ -10,6 +10,7 @@
   var state = {
     ready: false,
     fatal: null,
+    error: null,
     mode: 'demo',
     session: null,
     requests: [],
@@ -17,7 +18,7 @@
     users: null,
     settings: Object.assign({}, PC.DEFAULT_SETTINGS),
     ui: {
-      page: 'requests',
+      page: 'home',
       filter: 'all',
       q: '',
       repMonth: PC.monthKey(new Date()),
@@ -56,9 +57,14 @@
     var s = state.session || {};
     return { uid: s.uid || 'anon', name: s.name || 'User', role: (s.role || 'employee') };
   }
+  function onDataError(msg) {
+    state.error = msg || PC.t('err.loadTitle');
+    render();
+  }
   function render() { PC.render(state, actions); }
 
   function onData(snap) {
+    state.error = null;
     state.requests = snap.requests || [];
     state.customers = snap.customers || [];
     state.settings = Object.assign({}, PC.DEFAULT_SETTINGS, snap.settings || {});
@@ -82,7 +88,7 @@
     },
     switchRole: function (role) {
       if (!store || store.mode !== 'demo') return;
-      state.ui.page = 'requests';
+      state.ui.page = 'home';
       state.ui.editId = null;
       state.ui.filter = defaultFilter(role);
       state.users = null;
@@ -104,7 +110,14 @@
       return store.resetPassword(email);
     },
     createRequest: function (payload) {
-      return store.createRequest(payload, actor());
+      return Promise.resolve(store.createRequest(payload, actor())).then(function (rec) {
+        /* يظهر الطلب فورًا لصاحبه حتى لو تأخر التحديث اللحظي */
+        if (rec && rec.id) {
+          state.requests = [rec].concat(state.requests.filter(function (r) { return r.id !== rec.id; }));
+          render();
+        }
+        return rec;
+      });
     },
     resubmitRequest: function (id, payload) {
       return store.resubmitRequest(id, payload, actor());
@@ -188,7 +201,10 @@
         if (unsubData) { unsubData(); unsubData = null; }
         lastUid = session.uid;
         state.users = null;
-        unsubData = store.subscribe(onData, session);
+        state.ui.page = 'home';
+        state.ui.editId = null;
+        state.error = null;
+        unsubData = store.subscribe(onData, session, onDataError);
         if (session.role === 'admin') actions.loadUsers();
       }
     } else {
