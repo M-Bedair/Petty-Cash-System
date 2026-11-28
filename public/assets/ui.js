@@ -268,6 +268,11 @@ function blockedView(kind) {
 /* ======================= app shell ======================= */
 (function () {
   var m = {
+    'users.edit': ['تعديل الاسم', 'Edit name'],
+    'users.edit.title': ['تعديل بيانات المستخدم', 'Edit user'],
+    'users.edit.hint': ['الإيميل هو اسم الدخول في Firebase ومش ممكن يتغير من هنا. لو محتاج إيميل تاني: أضف مستخدم جديد بالإيميل الجديد وأوقف القديم.', 'The email is the Firebase login and cannot be changed from here. To use a different email: add a new user with the new email and disable the old one.'],
+    'users.edit.note': ['الاسم الجديد يظهر في الطلبات الجديدة. الطلبات القديمة تفضل بالاسم اللي اتسجلت بيه.', 'The new name shows on new requests. Existing requests keep the name they were created with.'],
+    'users.edit.saved': ['تم تعديل الاسم', 'Name updated'],
     'gs.ph': ['ابحث في كل النظام: طلب، رقم، حساب، مبلغ، صفحة…', 'Search everything: requests, numbers, accounts, amounts, pages…'],
     'gs.pages': ['الصفحات', 'Pages'],
     'gs.page': ['صفحة', 'Page'],
@@ -1059,6 +1064,7 @@ function pageUsers(s) {
           '<td><span class="badge ' + (u.active === false ? 'st-red' : 'st-green') + '"><span class="dot"></span>' +
             PC.esc(u.active === false ? PC.t('users.inactive') : PC.t('users.active')) + '</span></td>' +
           '<td><div class="row-acts">' +
+            '<button type="button" class="btn btn-xs btn-ghost" data-act="user-edit" data-uid="' + PC.esc(u.uid) + '">' + icon('doc') + PC.esc(PC.t('users.edit')) + '</button>' +
             (self ? '<span class="muted-note sm">' + PC.esc(PC.t('users.you')) + '</span>' :
               '<button type="button" class="btn btn-xs ' + (u.active === false ? 'btn-ok' : 'btn-ghost') + '" data-act="user-toggle" data-uid="' + PC.esc(u.uid) + '" data-on="' + (u.active === false ? '1' : '0') + '" data-name="' + PC.esc(u.name) + '">' +
                 PC.esc(u.active === false ? PC.t('users.enable') : PC.t('users.disable')) + '</button>' +
@@ -1167,6 +1173,23 @@ function openDisburse(s, id) {
     '</div><div class="hint" style="margin-top:14px">' + PC.esc(PC.t('m.disburse.note')) + '</div></div>' +
     '<div class="modal-foot"><button type="button" class="btn btn-ok" data-act="do-disburse" data-id="' + r.id + '">' + icon('check') + PC.esc(PC.t('m.disburse.btn')) + '</button>' +
     '<div class="spacer"></div><button type="button" class="btn btn-ghost" data-act="close-modal">' + PC.esc(PC.t('common.cancel')) + '</button></div>');
+}
+function openEditUser(s, uid) {
+  var u = (s.users || []).filter(function (x) { return x.uid === uid; })[0];
+  if (!u) return;
+  openModal(modalHead(PC.esc(PC.t('users.edit.title')), PC.esc(PC.roleLabel(u.role))) +
+    '<form id="userEditForm" data-uid="' + PC.esc(uid) + '" novalidate><div class="modal-body">' +
+      '<div class="auth-err" id="ue-err"></div>' +
+      '<div class="field"><label for="ue-name">' + PC.esc(PC.t('users.f.name')) + '</label>' +
+        '<input class="inp" id="ue-name" autocomplete="off" value="' + PC.esc(u.name) + '"></div>' +
+      '<div class="field"><label for="ue-email">' + PC.esc(PC.t('users.f.email')) + '</label>' +
+        '<input class="inp" id="ue-email" dir="ltr" value="' + PC.esc(u.email) + '" disabled style="opacity:.65;cursor:not-allowed">' +
+        '<div class="hint">' + PC.esc(PC.t('users.edit.hint')) + '</div></div>' +
+      '<div class="field"><div class="hint">' + PC.esc(PC.t('users.edit.note')) + '</div></div>' +
+    '</div>' +
+    '<div class="modal-foot"><button type="submit" class="btn btn-primary" id="ue-btn">' + icon('check') + PC.esc(PC.t('common.save')) + '</button>' +
+    '<div class="spacer"></div><button type="button" class="btn btn-ghost" data-act="close-modal">' + PC.esc(PC.t('common.cancel')) + '</button></div></form>');
+  setTimeout(function () { var n = PC.el('ue-name'); if (n) { n.focus(); n.select(); } }, 40);
 }
 function openAddUser(s) {
   var roles = PC.ROLES.map(function (r) {
@@ -1356,6 +1379,7 @@ document.addEventListener('click', function (e) {
     return;
   }
   if (act === 'user-add') { openAddUser(s); return; }
+  if (act === 'user-edit') { openEditUser(s, t.getAttribute('data-uid')); return; }
   if (act === 'user-toggle') {
     var uid = t.getAttribute('data-uid');
     var on = t.getAttribute('data-on') === '1';
@@ -1430,6 +1454,26 @@ document.addEventListener('submit', function (e) {
     Promise.resolve(a.saveSettings({ hotel: hotel, hotelEn: hotelEn, currency: currency, currencyEn: currencyEn }))
       .then(function () { toast(PC.t('set.saved'), 'ok'); })
       .catch(function (err) { toast((err && err.message) ? err.message : PC.t('t.settingsErr'), 'err'); });
+    return;
+  }
+  if (e.target.id === 'userEditForm') {
+    e.preventDefault();
+    var euid = e.target.getAttribute('data-uid');
+    var nm = (PC.el('ue-name').value || '').trim();
+    var eb = PC.el('ue-err'), ebtn = PC.el('ue-btn');
+    eb.classList.remove('on');
+    if (!nm) { eb.textContent = PC.t('err.needName'); eb.classList.add('on'); return; }
+    ebtn.disabled = true;
+    var done = function () {
+      closeModal(); toast(PC.t('users.edit.saved'), 'ok');
+      if (s.mode === 'demo') { (s.users || []).forEach(function (u) { if (u.uid === euid) u.name = nm; }); PC.render(s, a); }
+      else a.loadUsers();
+    };
+    var p = (s.mode === 'demo') ? Promise.resolve() : firebase.firestore().collection('users').doc(euid).update({ name: nm });
+    p.then(done).catch(function (err) {
+      ebtn.disabled = false;
+      eb.textContent = (err && err.message) ? err.message : PC.t('users.err'); eb.classList.add('on');
+    });
     return;
   }
   if (e.target.id === 'userForm') {
