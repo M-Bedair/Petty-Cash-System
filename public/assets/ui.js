@@ -11,6 +11,7 @@ var ICON = {
   bank:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 21 8H3z"/><path d="M5 8v8M9.5 8v8M14.5 8v8M19 8v8"/><path d="M3 19h18"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>',
   plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>',
@@ -275,6 +276,20 @@ function blockedView(kind) {
     'users.edit.hint': ['الإيميل هو اسم الدخول في Firebase ومش ممكن يتغير من هنا. لو محتاج إيميل تاني: أضف مستخدم جديد بالإيميل الجديد وأوقف القديم.', 'The email is the Firebase login and cannot be changed from here. To use a different email: add a new user with the new email and disable the old one.'],
     'users.edit.note': ['الاسم الجديد يظهر في الطلبات الجديدة. الطلبات القديمة تفضل بالاسم اللي اتسجلت بيه.', 'The new name shows on new requests. Existing requests keep the name they were created with.'],
     'users.edit.saved': ['تم تعديل الاسم', 'Name updated'],
+    'pw.menu': ['تغيير كلمة المرور', 'Change password'],
+    'pw.title': ['تغيير كلمة المرور', 'Change password'],
+    'pw.old': ['كلمة المرور الحالية', 'Current password'],
+    'pw.new': ['كلمة المرور الجديدة', 'New password'],
+    'pw.new2': ['تأكيد كلمة المرور الجديدة', 'Confirm new password'],
+    'pw.save': ['حفظ كلمة المرور', 'Save password'],
+    'pw.fill': ['اكتب كل الحقول', 'Please fill in all fields'],
+    'pw.short': ['كلمة المرور الجديدة 6 أحرف على الأقل', 'New password must be at least 6 characters'],
+    'pw.mismatch': ['كلمتا المرور الجديدتان غير متطابقتين', 'The two new passwords do not match'],
+    'pw.same': ['الجديدة لازم تختلف عن الحالية', 'The new password must differ from the current one'],
+    'pw.wrong': ['كلمة المرور الحالية غير صحيحة', 'Current password is incorrect'],
+    'pw.many': ['محاولات كتير، جرّب بعد شوية', 'Too many attempts, try again later'],
+    'pw.fail': ['تعذر تغيير كلمة المرور', 'Could not change the password'],
+    'pw.done': ['تم تغيير كلمة المرور', 'Password changed'],
     'um.change': ['تغيير الصورة', 'Change photo'],
     'um.remove': ['حذف الصورة', 'Remove photo'],
     'um.saved': ['تم حفظ الصورة', 'Photo saved'],
@@ -531,6 +546,7 @@ function userBadge(s, role) {
   var av = '<span class="um-av">' + (photo ? '<img src="' + PC.esc(photo) + '" alt="">' : PC.esc(name.trim().charAt(0) || '?')) + '</span>';
   var items = '<button type="button" class="um-it" data-act="um-pick">' + UM_ICON.cam + PC.esc(PC.t('um.change')) + '</button>' +
     (photo ? '<button type="button" class="um-it" data-act="um-remove">' + UM_ICON.trash + PC.esc(PC.t('um.remove')) + '</button>' : '') +
+    (s.mode === 'demo' ? '' : '<button type="button" class="um-it" data-act="pw-open">' + icon('lock') + PC.esc(PC.t('pw.menu')) + '</button>') +
     (s.mode === 'demo' ? '' : '<button type="button" class="um-it red" data-act="signout">' + UM_ICON.out + PC.esc(PC.t('common.signout')) + '</button>');
   return '<div class="um"><button type="button" class="um-pill" data-act="um-toggle">' + av +
     '<span class="um-t"><span class="um-nm">' + PC.esc(name) + '</span><span class="um-rl">' + PC.esc(PC.roleLabel(role)) + '</span></span><span class="um-ar">&#9662;</span></button>' +
@@ -1413,6 +1429,37 @@ function openDisburse(s, id) {
     '<div class="modal-foot"><button type="button" class="btn btn-ok" data-act="do-disburse" data-id="' + r.id + '">' + icon('check') + PC.esc(PC.t('m.disburse.btn')) + '</button>' +
     '<div class="spacer"></div><button type="button" class="btn btn-ghost" data-act="close-modal">' + PC.esc(PC.t('common.cancel')) + '</button></div>');
 }
+function openChangePw() {
+  var f = function (id, k, ac) { return '<div class="field"><label for="' + id + '">' + PC.esc(PC.t(k)) + '</label><input class="inp" id="' + id + '" type="password" dir="ltr" autocomplete="' + ac + '"></div>'; };
+  openModal(modalHead(PC.esc(PC.t('pw.title')), '') +
+    '<div class="modal-body"><div class="auth-err" id="pw-err"></div>' + f('pw-old', 'pw.old', 'current-password') + f('pw-new', 'pw.new', 'new-password') + f('pw-new2', 'pw.new2', 'new-password') + '</div>' +
+    '<div class="modal-foot"><button type="button" class="btn btn-primary" id="pw-btn" data-act="pw-save">' + icon('check') + PC.esc(PC.t('pw.save')) + '</button>' +
+    '<div class="spacer"></div><button type="button" class="btn btn-ghost" data-act="close-modal">' + PC.esc(PC.t('common.cancel')) + '</button></div>');
+  setTimeout(function () { var n = PC.el('pw-old'); if (n) n.focus(); }, 40);
+}
+function savePw() {
+  var box = PC.el('pw-err'), o = PC.el('pw-old').value, n = PC.el('pw-new').value, n2 = PC.el('pw-new2').value;
+  function bad(k) { box.textContent = PC.t(k); box.classList.add('on'); }
+  if (!o || !n || !n2) return bad('pw.fill');
+  if (n.length < 6) return bad('pw.short');
+  if (n !== n2) return bad('pw.mismatch');
+  if (n === o) return bad('pw.same');
+  var u = firebase.auth().currentUser;
+  if (!u || !u.email) return bad('pw.fail');
+  var btn = PC.el('pw-btn'); btn.disabled = true; box.classList.remove('on');
+  u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, o)).then(function () {
+    return u.updatePassword(n);
+  }).then(function () {
+    closeModal(); toast(PC.t('pw.done'), 'ok');
+  }).catch(function (err) {
+    btn.disabled = false;
+    var c = (err && err.code) || '';
+    if (c.indexOf('wrong-password') > -1 || c.indexOf('invalid-credential') > -1) return bad('pw.wrong');
+    if (c.indexOf('weak-password') > -1) return bad('pw.short');
+    if (c.indexOf('too-many') > -1) return bad('pw.many');
+    bad('pw.fail');
+  });
+}
 function openEditUser(s, uid) {
   var u = (s.users || []).filter(function (x) { return x.uid === uid; })[0];
   if (!u) return;
@@ -1603,6 +1650,8 @@ document.addEventListener('click', function (e) {
     if (!confirm(PC.t('set.resetConfirm'))) return;
     a.resetDemo(); return;
   }
+  if (act === 'pw-open') { um.open = false; var mm = document.querySelector('.um-menu'); if (mm) mm.classList.remove('on'); openChangePw(); return; }
+  if (act === 'pw-save') { savePw(); return; }
   if (act === 'signout') { a.signOut(); return; }
   if (act === 'reload') { location.reload(); return; }
   if (act === 'forgot') {

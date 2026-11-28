@@ -80,6 +80,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- ربط الإيميل بحساب الدخول الحالي (بعد تعيين كلمة مرور جديدة) ----------
+    // القراءة المباشرة لمستند واحد مسموحة قبل الدخول (مفيهوش غير إيميل الدخول الداخلي). الكتابة لمدير النظام بس.
+    match /aliases/{email} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isAdmin();
+    }
+
     // ---------- إعدادات الفندق ----------
     match /settings/{docId} {
       allow read: if hasAnyRole();
