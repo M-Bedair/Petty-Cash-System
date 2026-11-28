@@ -707,10 +707,10 @@ function chipsFor(role, list) {
   }
   if (role === 'accounts') {
     return [c('accounts_pending', PC.t('chip.accounts')), c('all', PC.t('chip.all')), c('returned', PC.t('chip.returned')),
-      c('approved', PC.t('chip.approved')), c('rejected', PC.t('chip.rejected'))];
+      c('approved', PC.t('chip.approved')), c('rejected', PC.t('chip.rejected')), c('disbursed', PC.t('chip.disbursed')), c('cancelled', PC.t('chip.cancelled'))];
   }
   if (role === 'finance') {
-    return [c('finance_pending', PC.t('chip.finance')), c('all', PC.t('chip.all')), c('approved', PC.t('chip.approved')), c('rejected', PC.t('chip.rejected'))];
+    return [c('finance_pending', PC.t('chip.finance')), c('all', PC.t('chip.all')), c('approved', PC.t('chip.approved')), c('rejected', PC.t('chip.rejected')), c('disbursed', PC.t('chip.disbursed')), c('cancelled', PC.t('chip.cancelled'))];
   }
   return [c('all', PC.t('chip.all')), c('pending', PC.t('chip.pending')), c('approved', PC.t('chip.approved')),
     c('rejected', PC.t('chip.rejected')), c('disbursed', PC.t('chip.disbursed')), c('cancelled', PC.t('chip.cancelled'))];
@@ -970,6 +970,10 @@ function pageHome(s, role) {
   var newBtn = canNew ? '<button class="btn btn-primary" data-act="page" data-page="new">' + icon('plus') + PC.esc(PC.t('tab.newRequest')) + '</button>' : '';
   var head = '<div class="page-head"><div><h2>' + PC.esc(PC.t('tab.home')) + '</h2><p>' + PC.esc(PC.t('home.sub')) + '</p></div>' +
     '<div class="spacer"></div>' + newBtn + '</div>';
+  if (!all.length && (role === 'accounts' || role === 'finance')) {
+    return head + '<div class="card pad"><div class="empty"><div class="ico">' + icon('check') + '</div>' +
+      '<h3>' + PC.esc(PC.t('req.empty.manager.title')) + '</h3><p>' + PC.esc(PC.t('home.none.queue')) + ' ' + PC.esc(PC.t('req.empty.manager.body')) + '</p></div></div>';
+  }
   if (!all.length) {
     return head + '<div class="card pad"><div class="empty"><div class="ico">' + icon('inbox') + '</div>' +
       '<h3>' + PC.esc(PC.t('req.empty.employee.title')) + '</h3><p>' + PC.esc(PC.t('home.empty')) + '</p>' + newBtn + '</div></div>';
