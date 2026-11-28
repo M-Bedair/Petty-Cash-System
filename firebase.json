@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "retac-approval",
+    "site": "payments-approval",
     "public": "public",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "headers": [

@@ -5,8 +5,7 @@ rules_version = '2';
 //  - كل مستخدم لازم يكون له مستند في users/{uid} فيه الدور والحالة
 //  - الحساب الموقوف (active == false) ممنوع يقرا أو يكتب أي حاجة
 //  - الموظف يشوف طلباته هو بس
-//  - مدير الحسابات يشوف الطلبات اللي بانتظار مراجعته بس
-//  - المدير المالي يشوف الطلبات اللي بانتظار اعتماده بس
+//  - مدير الحسابات والمدير المالي يشوفوا كل الطلبات (قراءة)، ويقرروا بس في الطلبات اللي بانتظارهم
 //  - مدير النظام يشوف كل الطلبات (قراءة) ويدير المستخدمين
 //  - ممنوع تغيير رقم الطلب أو صاحبه أو تاريخ إنشائه بعد الإنشاء
 // ============================================================
@@ -62,7 +61,8 @@ service cloud.firestore {
         && keepsIdentity()
         && resource.data.createdByUid == request.auth.uid
         && ((resource.data.status == 'returned' && request.resource.data.status == 'pending_accounts')
-         || (resource.data.status == 'approved' && request.resource.data.status == 'disbursed'));
+         || (resource.data.status == 'approved' && request.resource.data.status == 'disbursed')
+         || (resource.data.status in ['pending_accounts', 'returned'] && request.resource.data.status == 'cancelled'));
     }
 
     // ---------- المستخدمون والأدوار ----------
@@ -70,7 +70,13 @@ service cloud.firestore {
     // كل واحد يقرا مستنده هو، ومدير النظام يقرا الكل.
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create, update: if isAdmin();
+      allow create: if isAdmin();
+      // كل مستخدم يقدر يغيّر صورته هو بس (حقل photo) ومدير النظام يعدّل أي حاجة.
+      allow update: if isAdmin() ||
+        (isActive() && request.auth.uid == uid &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo']) &&
+         request.resource.data.photo is string &&
+         request.resource.data.photo.size() < 60000);
       allow delete: if isAdmin();
     }
 
@@ -96,10 +102,11 @@ service cloud.firestore {
     match /requests/{requestId} {
       allow read: if isAdmin()
         || (hasRole('employee') && resource.data.createdByUid == request.auth.uid)
-        || (hasRole('accounts') && resource.data.status == 'pending_accounts')
-        || (hasRole('finance') && resource.data.status == 'pending_finance');
+        || hasRole('accounts')
+        || hasRole('finance');
 
-      allow create: if hasRole('employee')
+      // الموظف ومدير النظام فقط اللي ينشئوا طلبات، وباسمهم هم
+      allow create: if (hasRole('employee') || isAdmin())
         && request.resource.data.status == 'pending_accounts'
         && request.resource.data.createdByUid == request.auth.uid;
 
