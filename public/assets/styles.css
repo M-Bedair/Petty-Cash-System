@@ -2,7 +2,7 @@
 :root{
   --brand-logo-h:64px;
   --brand:#0f4c75; --brand-2:#1b6ca8; --brand-soft:#e9f2f9;
-  --bg:#eef2f7; --card:#fff; --ink:#101c2b; --muted:#6b7c8f; --line:#dfe7ef;
+  --bg:#eef2f7; --card:#fff; --ink:#101c2b; --muted:#5b6b7d; --line:#dfe7ef;
   --ok:#127a3d; --ok-bg:#e6f6ec; --warn:#a95b06; --warn-bg:#fdf1dd;
   --danger:#b3261e; --danger-bg:#fdecea; --info:#1d4ed8; --info-bg:#e8eeff;
   --purple:#6d28d9; --purple-bg:#f1ebfd; --slate:#4b5b6b; --slate-bg:#eceff3;
@@ -627,4 +627,63 @@ html[dir="ltr"] .timeline li .tl-dot{inset-inline-start:3px}
   .drow-who{font-size:15.5px}
   .drow-amt{font-size:18px}
   .drow-date{font-size:13.5px}
+}
+
+/* ============================================================
+   تحسينات التصميم — 2026-11-29
+   (1) تباين النص الرمادي   (2) أزرار الوضع الليلي
+   (3) أحجام اللمس على الموبايل   (4) كروت الأرقام على الموبايل
+   ============================================================ */
+
+/* (2) أزرار الوضع الليلي: الأبيض على الأخضر كان 2.2:1 والأزرق 3.5:1 */
+[data-theme="dark"] .btn-primary{background:#2f7cb3}
+[data-theme="dark"] .btn-primary:hover{background:#3887bd}
+[data-theme="dark"] .btn-ok{color:#08121b}
+[data-theme="dark"] .tab .cnt,
+[data-theme="dark"] .tag,
+[data-theme="dark"] .ro-note,
+[data-theme="dark"] .kpi .k-ico.k-brand{color:#7fc0ea}
+
+/* (4) كروت الأرقام: الرقم هو البطل، والعنوان سطر قصير */
+.kpi .k-val.k-val-sm{font-size:.82em}
+
+@media (max-width:640px){
+  /* (3) مساحات لمس مريحة (كانت 32-39px) */
+  .btn{min-height:44px}
+  .btn-sm{min-height:40px}
+  .icon-btn{min-height:40px; min-width:40px; justify-content:center}
+  .dp-btn{width:40px; height:40px; min-width:40px; min-height:40px}
+  .chip{padding:8px 14px}
+  .seg button{padding:9px 6px}
+  input[type="checkbox"],input[type="radio"]{width:20px; height:20px}
+
+  /* (4) كروت الأرقام على الموبايل */
+  .kpi{padding:13px 13px 11px}
+  .kpi .k-top{font-size:11.5px; gap:6px; line-height:1.35; align-items:flex-start}
+  .kpi .k-ico{width:24px; height:24px; border-radius:8px}
+  .kpi .k-ico svg{width:13px; height:13px}
+  .kpi .k-val{font-size:25px; margin-top:4px; letter-spacing:-.3px}
+  .kpi .k-sub{font-size:11px; margin-top:0}
+}
+
+@media (max-width:640px){
+  /* (5) الهيدر على الموبايل: كان 243px ثابتة فوق الشاشة طول الوقت */
+  .topbar{position:static}                 /* الهيدر يتحرك مع الصفحة، وشريط التابات هو اللي يثبت */
+  .topbar-in{padding:8px 12px; gap:8px; row-gap:8px}
+  .brand{flex:0 1 auto; min-width:0}
+  .brand p{display:none}                   /* اسم النظام تحت اسم الفندق: مش ضروري على الموبايل */
+  .brand h1{font-size:15px}
+  .logo{width:40px; height:40px; border-radius:12px}
+  .logo svg{width:22px; height:22px}
+  .head-right{flex-wrap:wrap; gap:6px; margin-inline-start:auto; width:auto}
+  .topbar .hclock{display:none !important} /* الساعة موجودة في شريط حالة الموبايل */
+  .topbar .hctrl{gap:4px}
+  .topbar .hctrl .icon-btn{padding:8px; min-width:40px; min-height:40px}
+  .topbar .hctrl .icon-btn span{display:none}   /* أيقونة اللغة بدل كلمة English */
+  .topbar .roles{width:auto; margin-inline-start:auto}
+  .topbar .um-t,.topbar .um-ar{display:none}    /* صورة المستخدم بس */
+  .topbar .um-pill{padding:5px}
+  .topbar .um-av{width:30px; height:30px}
+  .topbar .gs{order:2; flex:1 1 100%; max-width:none; min-width:0; margin:0}   /* البحث سطر تحت الاسم */
+  .topbar .gs-inp{padding:9px 12px 9px 36px; font-size:14px}
 }

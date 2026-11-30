@@ -1148,13 +1148,16 @@ function pageHome(s, role) {
     kpi(icon('doc'), 'k-brand', PC.t('home.kpi.total'), todayList.length, PC.esc(PC.t('home.kpi.count.sub'))) +
     kpi(icon('clock'), 'k-amber', PC.t('home.kpi.need'), need.length, PC.esc(PC.t('home.kpi.need.sub'))) +
     kpi(icon('check'), 'k-teal', PC.t('home.kpi.ready'), ready.length, moneyOf(readyTotal, s)) +
-    kpi(icon('wallet'), 'k-indigo', PC.t('home.kpi.amount'), '<span style="font-size:20px">' + PC.money(total) + '</span>', PC.esc(PC.currency(s.settings))) +
+    kpi(icon('wallet'), 'k-indigo', PC.t('home.kpi.amount'), '<span class="k-val-sm">' + PC.money(total) + '</span>', PC.esc(PC.currency(s.settings))) +
     '</div>';
   var queueCard = '<div class="card pad"><div class="section-title"><span class="bar"></span>' + PC.esc(PC.t('home.queue')) + '</div>' +
     (need.length ? need.slice(0, 5).map(function (r) { return dashRow(s, r); }).join('')
       : '<div class="muted-note">' + PC.esc(PC.t('home.none.queue')) + '</div>') + '</div>';
+  /* لا نكرّر نفس الطلبات في اللوحتين: «آخر الطلبات» تعرض ما ليس في قائمة الانتظار */
+  var recent = all.filter(function (r) { return need.indexOf(r) === -1; }).slice(0, 6);
+  if (!recent.length) recent = all.slice(0, 6);
   var recentCard = '<div class="card pad"><div class="section-title"><span class="bar"></span>' + PC.esc(PC.t('home.recent')) + '</div>' +
-    all.slice(0, 6).map(function (r) { return dashRow(s, r); }).join('') +
+    recent.map(function (r) { return dashRow(s, r); }).join('') +
     '<div style="margin-top:14px"><button class="btn btn-ghost" data-act="page" data-page="requests">' + PC.esc(PC.t('home.viewAll')) + '</button></div></div>';
   return head + kpis + '<div class="dash-grid">' + queueCard + recentCard + '</div>';
 }
