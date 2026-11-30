@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "نظام البيتي كاش والشيكات",
-  "short_name": "البيتي كاش",
-  "description": "نظام اعتماد البيتي كاش والشيكات والتحويلات البنكية - فندق ريتاك",
+  "name": "Payments Approval",
+  "short_name": "Payments Approval",
+  "description": "نظام اعتماد المدفوعات والبيتي كاش والشيكات والتحويلات البنكية - فندق ريتاك",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
@@ -12,8 +12,23 @@
   "background_color": "#ffffff",
   "theme_color": "#0f4c75",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
